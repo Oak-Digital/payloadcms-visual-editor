@@ -41,7 +41,7 @@ Use the dependency contract in [package.json](package.json):
 | React / React DOM                                         | `^19.2.4`            |
 | Next.js                                                   | `^16.3.8`            |
 
-Canvas-editable collections need native drafts and saved versions. Arrange, rich-text, shared-content and restoration flows require database transaction support. Keep the host's Payload UI, Lexical, Next and React runtime instances aligned.
+Canvas-editable collections need a root `layout` blocks field, native drafts and saved versions. The plugin validates this contract at startup. Unnamed admin tabs may arrange the fields freely. Arrange, rich-text, shared-content and restoration flows require database transaction support. Keep the host's Payload UI, Lexical, Next and React runtime instances aligned.
 
 Consume this fork as a local/workspace package; REC uses `workspace:*`. The upstream npm package and its examples describe a different feature set. The retained `dev/` app is an upstream demo, while root `pnpm dev` runs the package watcher.
 

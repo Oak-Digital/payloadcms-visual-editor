@@ -16,6 +16,21 @@ payloadVisualEditor({
 })
 ```
 
+## Supported canvas contract
+
+Canvas collections conform to the plugin's document model:
+
+- A document-level `layout` field of type `blocks`, with native Payload row IDs.
+- Native drafts (`versions.drafts`) and saved versions.
+- Authenticated preview reads and a stable document ID across locale/route changes.
+- Source bindings created from the stored document before projection, filtering or shared-content resolution.
+- A rendered `layout` block list in saved order, with one direct wrapper per block ID.
+- Host rendering for pending edits and historical versions using the same storefront components.
+
+The plugin validates the schema at startup. `layout` can appear inside unnamed admin tabs, groups, rows or collapsibles; those do not change its storage path. A named group or tab such as `page.layout` does not meet this primary-layout contract. Nested arrays and blocks within a layout block remain supported.
+
+Collection-specific metadata, page settings, allowed block types, preview URLs and publication rules remain host-owned. Commerce data and referenced/shared content retain their own ownership; do not bind their displayed values to a layout field. Adding a collection requires conforming its schema and renderer to this contract, not extending the plugin with a collection-specific mode.
+
 Enable `versions: { drafts: true }` on each canvas-editable collection. Existing documents need saved versions. Use a transaction-capable database for arrange editing, rich text, shared content and restoration; MongoDB requires a replica set. Keep Payload, its UI/Lexical packages, React and Next aligned with the package's [peer dependencies](package.json). Regenerate the host's Payload types and admin import map after enabling the plugin, then restart its server.
 
 | Option          | Purpose                                                                                                                  |

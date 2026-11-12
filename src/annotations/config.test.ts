@@ -8,7 +8,13 @@ it('registers reusable settings and endpoints without mutating the host configur
   const host: Config = {
     db: {} as Config['db'],
     secret: 'test-secret',
-    collections: [{ slug: 'articles', fields: [] }],
+    collections: [
+      {
+        slug: 'articles',
+        versions: { drafts: true },
+        fields: [{ name: 'layout', type: 'blocks', blocks: [] }],
+      },
+    ],
     globals: [{ slug: 'branding', fields: [] }],
     admin: { user: 'editors' },
   }

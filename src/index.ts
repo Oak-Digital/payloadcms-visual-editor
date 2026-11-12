@@ -1,3 +1,4 @@
+import { assertCanvasCollection } from './utils/collection-contract.js'
 import { createWorkspaceHandler } from './endpoints/workspaceHandler.js'
 import type { PageSettingsConfig } from './utils/page-settings.js'
 import { createAnnotationSettings, type AnnotationSettingsAccess } from './annotations/config.js'
@@ -69,6 +70,9 @@ const payloadVisualEditor =
           (collection) => collection.slug === collectionSlug,
         )
 
+        if (!collection)
+          throw new Error(`Visual Editor: collection ${collectionSlug} is not registered.`)
+        assertCanvasCollection(collection)
         if (collection) {
           const sourceMapFields = [...collection.fields]
 
