@@ -72,7 +72,13 @@ function expandedOrders(session: Session) {
     Object.entries(session.snapshot.orders).map(([path, rows]) => [
       path,
       [
-        ...rows,
+        ...rows.map((row) => {
+          if (row.label !== row.blockType) return row
+          const type = session.snapshot.blockTypes?.[path]?.find(
+            (type) => type.slug === row.blockType,
+          )
+          return type ? { ...row, label: type.label } : row
+        }),
         ...(session.additions[path] ?? []).map((addition) => ({
           id: addition.id,
           blockType: addition.blockType,

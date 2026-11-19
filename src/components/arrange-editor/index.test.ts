@@ -829,11 +829,11 @@ it('routes contextual block actions to their list and hides them in chooser and 
       ],
       orders: {
         layout: [{ id: 'a', label: 'First', blockType: 'hero' }],
-        secondary: [{ id: 'b', label: 'Second', blockType: 'text' }],
+        secondary: [{ id: 'b', label: 'text', blockType: 'text' }],
       },
       blockTypes: {
         layout: [{ slug: 'hero', label: 'Hero' }],
-        secondary: [{ slug: 'text', label: 'Text' }],
+        secondary: [{ slug: 'text', label: 'Editorial Text' }],
       },
       blockLimits: { layout: { min: 1, max: 1 } },
     }),
@@ -872,12 +872,13 @@ it('routes contextual block actions to their list and hides them in chooser and 
     ).toBe(true)
     await click(panel, 'Add block to Secondary content')
     expect(context.childElementCount).toBe(0)
-    expect(panel.querySelector('[aria-label="Add Text"]')).toBeTruthy()
+    expect(panel.querySelector('[aria-label="Add Editorial Text"]')).toBeTruthy()
     expect(panel.querySelector('[aria-label="Add Hero"]')).toBeNull()
     await click(panel, 'Back')
     await click(panel, 'Rearrange')
     expect(context.childElementCount).toBe(0)
     await click(panel, 'Edit')
+    expect(panel.querySelector('[aria-label="Edit Editorial Text"]')).toBeTruthy()
     await click(panel, 'Edit First')
     const actions = panel.querySelector('[aria-label="Block actions"]')!
     expect(actions.textContent).toContain('Duplicate block')
