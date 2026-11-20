@@ -348,10 +348,10 @@
   flex-shrink: 0;
   display: grid;
   place-items: center;
+  border-radius: 5px;
 }
-.identity svg {
-  width: 25px;
-  height: 25px;
+.identity:hover {
+  background: #303030;
 }
 .headerCopy {
   flex: 1;

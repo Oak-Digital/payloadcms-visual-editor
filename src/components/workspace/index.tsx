@@ -958,9 +958,14 @@ function WorkspaceShell({
         <div className={styles.shell} id="visual-editor-shell" inert={!open || sharedVisible}>
           <header className={styles.header} hidden={view === 'editor'}>
             {view === 'home' ? (
-              <span className={styles.identity}>
+              <a
+                aria-label="Return to Payload"
+                className={styles.identity}
+                href={adminURL}
+                title="Return to Payload"
+              >
                 <OakMark />
-              </span>
+              </a>
             ) : (
               <button
                 className={styles.iconButton}
