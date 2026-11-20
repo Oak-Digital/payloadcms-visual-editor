@@ -65,7 +65,7 @@ export async function blockControl(
             },
       ),
     }
-  if (field.type !== 'relationship' || field.hasMany || field.custom?.visualEditorLayout) return
+  if (field.type !== 'relationship' || field.custom?.visualEditorLayout) return
   const polymorphic = Array.isArray(field.relationTo)
   const choices: { label: string; value: unknown }[] = []
   for (const relationTo of typeof field.relationTo === 'string'
@@ -94,7 +94,14 @@ export async function blockControl(
       // A denied related collection must not hide the rest of this field's choices.
     }
   }
-  return { type: 'reference', value: value ?? null, choices }
+  return {
+    type: 'reference',
+    value: value ?? (field.hasMany ? [] : null),
+    choices,
+    ...(field.hasMany
+      ? { hasMany: true, minRows: field.minRows ?? (field.required ? 1 : 0), maxRows: field.maxRows }
+      : {}),
+  }
 }
 
 /** Only schema-backed groups can be initialized when an optional parent is absent. */

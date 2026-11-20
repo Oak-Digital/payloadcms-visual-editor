@@ -74,8 +74,10 @@ export async function applySharedOperations(
     const field = resolved.field
     if (op.type === 'set') {
       if (!scalarTypes.includes(field.type)) throw new Error('Unsupported field')
-      if (field.type === 'relationship') await checkRelationship(resolved, op.value, req, next)
-      else if (field.type === 'select' || field.type === 'radio') {
+      if (field.type === 'relationship') {
+        if (field.hasMany) throw new Error('Unsupported field')
+        await checkRelationship(resolved, op.value, req, next)
+      } else if (field.type === 'select' || field.type === 'radio') {
         validateSelectValue(
           field.options.map((o) => ({ value: typeof o === 'string' ? o : o.value })),
           op.value,

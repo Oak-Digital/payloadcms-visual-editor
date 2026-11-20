@@ -827,6 +827,81 @@ describe('block controls and conditional fields', () => {
   })
 })
 
+describe('multi-value block relationships', () => {
+  function productsFixture() {
+    const f = fixture()
+    f.block.blocks[0].fields.push({
+      name: 'products',
+      type: 'relationship',
+      relationTo: 'products',
+      hasMany: true,
+      required: true,
+      maxRows: 2,
+      filterOptions: { listed: { equals: true } },
+    })
+    f.payload.find.mockResolvedValue({
+      docs: [{ id: 'first', mimeType: '' }, { id: 'second', mimeType: '' }],
+    })
+    return f
+  }
+
+  it('exposes an empty picker and saves selected IDs in editorial order', async () => {
+    const f = productsFixture()
+    const path = 'layout.0.products'
+    const snapshot = await (await f.call()).json()
+    expect(snapshot.fields[path]).toMatchObject({
+      type: 'reference',
+      hasMany: true,
+      value: [],
+      minRows: 1,
+      maxRows: 2,
+      choices: [{ value: 'first' }, { value: 'second' }],
+    })
+
+    const value = ['second', 'first']
+    const response = await f.call({
+      action: 'save',
+      revision: snapshot.revision,
+      changes: [{ path, value }],
+      orders: [{ path: 'layout', ids: ['b', 'a'] }],
+    })
+    expect(response.status).toBe(200)
+    expect(f.payload.find).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        collection: 'products',
+        where: { and: [{ listed: { equals: true } }, { id: { in: value } }] },
+        overrideAccess: false,
+        req: expect.objectContaining({ user: { id: 'editor' } }),
+      }),
+    )
+    expect(f.payload.update.mock.calls[0][0].data.layout[1]).toMatchObject({
+      id: 'a',
+      products: value,
+    })
+  })
+
+  it.each([
+    null,
+    'first',
+    [],
+    ['first', 'first'],
+    ['first', 'second', 'third'],
+    [{ relationTo: 'pages', value: 'first' }],
+    ['first', 'inaccessible'],
+  ].map((value) => ({ value })))('rejects $value without saving', async ({ value }) => {
+    const f = productsFixture()
+    const { revision } = await (await f.call()).json()
+    const result = await f.call({
+      action: 'save',
+      revision,
+      changes: [{ path: 'layout.0.products', value }],
+      orders: [],
+    })
+    expect(result.status).toBe(400)
+    expect(f.payload.update).not.toHaveBeenCalled()
+  })
+})
+
 it('keeps different block schemas isolated and saves multi-select edits at original paths after reordering', async () => {
   const f = fixture()
   f.block.blocks.push({

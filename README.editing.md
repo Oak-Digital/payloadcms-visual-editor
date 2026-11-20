@@ -28,7 +28,7 @@ In **Edit content**, select a marked field on the canvas or choose a block to op
 
 Text and textarea values can be edited directly on the canvas. Rich text opens the field's configured Lexical editor over the selected content; sidebar selections open it in the sidebar. **Confirm** or Escape closes the rich-text overlay with edits retained. Image selections also remain pending. Canvas and sidebar controls share pending values, undo/redo and saving.
 
-Block forms follow the host schema, including groups, rows, tabs, scalar controls, single relationships and link fields. Rich text, media and shared-layout selection open layered views with a Back action. Array/nested-block items open their own fields. Field conditions are evaluated on the server against pending values; hiding a field retains its edits. Unsupported fields remain available through native Payload editing.
+Block forms follow the host schema, including groups, rows, tabs, scalar controls, relationships and link fields. Multi-value relationships support adding, removing and reordering related items. Rich text, media and shared-layout selection open layered views with a Back action. Array/nested-block items open their own fields. Field conditions are evaluated on the server against pending values; hiding a field retains its edits. Unsupported fields remain available through native Payload editing.
 
 ## Arrange blocks
 

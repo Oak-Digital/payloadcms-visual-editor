@@ -173,7 +173,7 @@ function addEditableFields({
         break
       }
       case 'relationship': {
-        if (controls && !field.hasMany) {
+        if (controls && (!field.hasMany || !field.custom?.visualEditorLayout)) {
           sourceMap[appendPath(path, field.name)] = { type: 'control' }
           break
         }

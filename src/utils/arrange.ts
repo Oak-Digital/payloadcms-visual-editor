@@ -44,7 +44,14 @@ export type ArrangeField = {
       value: unknown
       options: { label: string; value: string }[]
     }
-  | { type: 'reference'; value: unknown; choices: { label: string; value: unknown }[] }
+  | {
+      type: 'reference'
+      value: unknown
+      choices: { label: string; value: unknown }[]
+      hasMany?: boolean
+      minRows?: number
+      maxRows?: number
+    }
   | { type: 'list'; value: unknown; label: string }
   | ArrangeArrayField
 )

@@ -47,6 +47,7 @@ import { findFieldLayout, fieldLayoutTrail } from '../../utils/field-layout.js'
 import styles from './styles.module.scss'
 import { RecoveryPanel } from './recovery-panel.js'
 import { ArrayEditor } from './array-editor.js'
+import { ReferenceField } from './reference-field.js'
 import { NestedList } from './nested-list.js'
 import { CanvasBlockControls } from './canvas-block-controls.js'
 import { BlockPlacement } from './block-placement.js'
@@ -2280,23 +2281,13 @@ export function ArrangeEditor({
           />
         )}
         {field.type === 'reference' && (
-          <label>
-            {field.label || humanize(target.path.split('.').at(-1) || 'Content')}
-            <select
-              value={value == null ? '' : JSON.stringify(value)}
-              disabled={busy || needsSync}
-              onChange={(event) =>
-                stage(target, event.target.value ? JSON.parse(event.target.value) : null)
-              }
-            >
-              <option value="">Select content</option>
-              {field.choices.map((choice) => (
-                <option key={JSON.stringify(choice.value)} value={JSON.stringify(choice.value)}>
-                  {choice.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ReferenceField
+            field={field}
+            label={field.label || humanize(target.path.split('.').at(-1) || 'Content')}
+            value={value}
+            disabled={busy || needsSync}
+            onChange={(value) => stage(target, value)}
+          />
         )}
         {field.type === 'relationship' && (
           <div>
@@ -2416,8 +2407,10 @@ export function ArrangeEditor({
           ? descriptor.options.find((option) => option.value === pendingValue)?.label ||
             'No option selected'
           : descriptor.type === 'reference'
-            ? descriptor.choices.find((choice) => same(choice.value, pendingValue))?.label ||
-              'No content selected'
+            ? Array.isArray(pendingValue) && descriptor.hasMany
+              ? `${pendingValue.length} selected`
+              : descriptor.choices.find((choice) => same(choice.value, pendingValue))?.label ||
+                'No content selected'
             : descriptor.type === 'upload'
               ? pendingValue
                 ? 'Selected image'
@@ -3092,31 +3085,15 @@ export function ArrangeEditor({
                                       )
                                     if (descriptor.type === 'reference')
                                       return (
-                                        <label>
-                                          {node.label}
-                                          <select
-                                            disabled={busy || needsSync}
-                                            value={value == null ? '' : JSON.stringify(value)}
-                                            onChange={(event) =>
-                                              stage(
-                                                { key: selectedBlock.key, path: node.path },
-                                                event.target.value
-                                                  ? JSON.parse(event.target.value)
-                                                  : null,
-                                              )
-                                            }
-                                          >
-                                            <option value="">Select content</option>
-                                            {descriptor.choices.map((choice) => (
-                                              <option
-                                                key={JSON.stringify(choice.value)}
-                                                value={JSON.stringify(choice.value)}
-                                              >
-                                                {choice.label}
-                                              </option>
-                                            ))}
-                                          </select>
-                                        </label>
+                                        <ReferenceField
+                                          field={descriptor}
+                                          label={node.label}
+                                          value={value}
+                                          disabled={busy || needsSync}
+                                          onChange={(value) =>
+                                            stage({ key: selectedBlock.key, path: node.path }, value)
+                                          }
+                                        />
                                       )
                                     return renderBlockField(
                                       [node.path, descriptor],
