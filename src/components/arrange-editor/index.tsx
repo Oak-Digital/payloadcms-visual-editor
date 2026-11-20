@@ -98,6 +98,26 @@ const humanize = (value: string) =>
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/[-_]/g, ' ')
     .replace(/^./, (letter) => letter.toUpperCase())
+function describeBlock(
+  row: ArrangeSnapshot['orders'][string][number] | undefined,
+  types?: NonNullable<ArrangeSnapshot['blockTypes']>[string],
+) {
+  const name = humanize(row?.label || row?.blockType || 'Block')
+  const slug = row?.blockType
+  const typeLabel = slug && (types?.find((type) => type.slug === slug)?.label || humanize(slug))
+  const type = typeLabel !== name ? typeLabel : undefined
+  return { name, type, title: type ? `${type} · ${name}` : name }
+}
+function renderBlockLabel({ name, type }: ReturnType<typeof describeBlock>) {
+  return type ? (
+    <>
+      <span className={styles.blockTypeLabel}>{type}</span>{' '}
+      <span className={styles.blockName}>{name}</span>
+    </>
+  ) : (
+    name
+  )
+}
 function fieldLabel(path: string, session: Session) {
   const parts = path.split('.')
   const label = humanize(parts.at(-1) || 'Content')
@@ -254,24 +274,10 @@ export function ArrangeEditor({
   const blockPath =
     selectedBlock && selectedIndex >= 0 ? `${selectedBlock.path}.${selectedIndex}` : undefined
   const selectedBlockRow = selectedRows?.[selectedIndex]
-  const blockLabel = selectedBlockRow?.label
-  const blockType = selectedBlockRow?.blockType
-  const blockTypeLabel =
-    selectedBlock && blockType
-      ? selectedSession?.snapshot.blockTypes?.[selectedBlock.path]?.find(
-          (type) => type.slug === blockType,
-        )?.label || humanize(blockType)
+  const blockLabel =
+    selectedBlock && selectedBlockRow
+      ? describeBlock(selectedBlockRow, selectedSession?.snapshot.blockTypes?.[selectedBlock.path])
       : undefined
-  const blockName = blockLabel ? humanize(blockLabel) : undefined
-  const showBlockType = blockName && blockTypeLabel && blockName !== blockTypeLabel
-  const blockHeading = showBlockType ? (
-    <>
-      <span className={styles.blockTypeLabel}>{blockTypeLabel}</span>{' '}
-      <span className={styles.blockName}>{blockName}</span>
-    </>
-  ) : (
-    blockName
-  )
   useEffect(() => {
     if (!selectedBlock || committed.current.has(selectedBlock.key)) return
     const session = sessions[selectedBlock.key]
@@ -2460,7 +2466,7 @@ export function ArrangeEditor({
               fieldButtons.current.delete(path)
             }
           }}
-          title={`${humanize(blockLabel || 'Block')} / ${label} · ${summary}`}
+          title={`${blockLabel?.name || 'Block'} / ${label} · ${summary}`}
           type="button"
         >
           <span className={styles.fieldCopy}>
@@ -2586,9 +2592,9 @@ export function ArrangeEditor({
                     title={
                       (adding?.blockType ? `Place ${adding.label}` : undefined) ||
                       (selectedRow ? layoutViewNode?.label : undefined) ||
-                      (showBlockType ? `${blockTypeLabel} · ${blockName}` : undefined) ||
+                      (blockLabel?.type ? blockLabel.title : undefined) ||
                       layoutViewNode?.label ||
-                      blockName ||
+                      blockLabel?.name ||
                       layoutView?.label
                     }
                   >
@@ -2616,10 +2622,11 @@ export function ArrangeEditor({
                                       : 'Edit content'
                                     : selectedRow && layoutViewNode
                                       ? layoutViewNode.label
-                                      : blockHeading ||
-                                        (blockMode === 'edit'
+                                      : blockLabel
+                                        ? renderBlockLabel(blockLabel)
+                                        : blockMode === 'edit'
                                           ? layoutView?.label || 'Page blocks'
-                                          : 'Rearrange content')}
+                                          : 'Rearrange content'}
                   </h2>
                 </div>
                 <div className={styles.headerActions}>
@@ -3162,6 +3169,11 @@ export function ArrangeEditor({
                                   )
                                   .map(([path, rows]) => {
                                     const ids = session.orders[path] ?? rows.map((row) => row.id)
+                                    const types = session.snapshot.blockTypes?.[path]
+                                    const blocks = ids.map((id) => {
+                                      const row = rows.find((row) => row.id === id)
+                                      return { id, label: describeBlock(row, types) }
+                                    })
                                     const list = blockLists.find(
                                       (list) => list.key === key && list.path === path,
                                     )
@@ -3171,7 +3183,7 @@ export function ArrangeEditor({
                                           aria-label={`${path} block order`}
                                           className={styles.blocks}
                                         >
-                                          {ids.map((id, index) => (
+                                          {blocks.map(({ id, label }, index) => (
                                             <li
                                               key={id}
                                               onDragOver={(event) => {
@@ -3199,7 +3211,7 @@ export function ArrangeEditor({
                                             >
                                               {blockMode === 'rearrange' && (
                                                 <button
-                                                  aria-label={`Drag ${humanize(rows.find((row) => row.id === id)?.label || 'Block')}`}
+                                                  aria-label={`Drag ${label.name}`}
                                                   className={styles.handle}
                                                   draggable={!busy && !needsSync}
                                                   onDragEnd={() => setDragging(undefined)}
@@ -3215,7 +3227,8 @@ export function ArrangeEditor({
                                               )}
                                               {blockMode === 'edit' ? (
                                                 <button
-                                                  aria-label={`Edit ${humanize(rows.find((row) => row.id === id)?.label || session.additions[path]?.find((addition) => addition.id === id)?.blockType || 'Block')}`}
+                                                  aria-description={label.type}
+                                                  aria-label={`Edit ${label.name}`}
                                                   className={styles.blockSelect}
                                                   disabled={busy || needsSync}
                                                   onBlur={() => setHovered(undefined)}
@@ -3223,41 +3236,24 @@ export function ArrangeEditor({
                                                   onFocus={() => setHovered({ id, key, path })}
                                                   onMouseEnter={() => setHovered({ id, key, path })}
                                                   onMouseLeave={() => setHovered(undefined)}
-                                                  title={humanize(
-                                                    rows.find((row) => row.id === id)?.label ||
-                                                      'Block',
-                                                  )}
+                                                  title={label.title}
                                                   type="button"
                                                 >
-                                                  <span>
-                                                    {humanize(
-                                                      rows.find((row) => row.id === id)?.label ||
-                                                        session.additions[path]?.find(
-                                                          (addition) => addition.id === id,
-                                                        )?.blockType ||
-                                                        'Block',
-                                                    )}
-                                                  </span>
+                                                  <span>{renderBlockLabel(label)}</span>
                                                   <span aria-hidden="true"> ›</span>
                                                 </button>
                                               ) : (
                                                 <span
                                                   className={styles.blockLabel}
-                                                  title={humanize(
-                                                    rows.find((row) => row.id === id)?.label ||
-                                                      'Block',
-                                                  )}
+                                                  title={label.title}
                                                 >
-                                                  {humanize(
-                                                    rows.find((row) => row.id === id)?.label ||
-                                                      'Block',
-                                                  )}
+                                                  {renderBlockLabel(label)}
                                                 </span>
                                               )}
                                               {blockMode === 'rearrange' && (
                                                 <>
                                                   <button
-                                                    aria-label={`Move ${humanize(rows.find((row) => row.id === id)?.label || 'Block')} up`}
+                                                    aria-label={`Move ${label.name} up`}
                                                     disabled={busy || needsSync || index === 0}
                                                     onClick={() => move(key, path, id, index - 1)}
                                                     type="button"
@@ -3265,7 +3261,7 @@ export function ArrangeEditor({
                                                     ↑
                                                   </button>
                                                   <button
-                                                    aria-label={`Move ${humanize(rows.find((row) => row.id === id)?.label || 'Block')} down`}
+                                                    aria-label={`Move ${label.name} down`}
                                                     disabled={
                                                       busy || needsSync || index === ids.length - 1
                                                     }

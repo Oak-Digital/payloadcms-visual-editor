@@ -342,8 +342,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.blockTypeLabel {
-  font-size: 0.8em;
+.blocks .blockName {
+  font-size: inherit;
+}
+.blockTypeLabel,
+.blocks .blockTypeLabel {
+  font-size: 0.75em;
   line-height: 1.2;
   opacity: 0.75;
 }
@@ -852,6 +856,7 @@
     border: 0;
     > span:first-child {
       min-width: 0;
+      white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }

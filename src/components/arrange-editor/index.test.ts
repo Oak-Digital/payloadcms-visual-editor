@@ -59,7 +59,7 @@ it('separates rearranging from editing and locates the selected block after movi
           : {},
         orders: {
           layout: [
-            { id: 'a', label: 'First' },
+            { id: 'a', label: 'section', blockType: 'section' },
             { id: 'b', label: 'Second', blockType: 'section' },
           ],
         },
@@ -90,11 +90,23 @@ it('separates rearranging from editing and locates the selected block after movi
     expect(container.querySelector('[aria-label="Editor menu"]')).toBeTruthy()
     expect(container.querySelector('ol')).toBeNull()
     await click('Edit content›')
-    expect(container.querySelector('[aria-label="Edit Second"]')).toBeTruthy()
+    const namedLabel = container.querySelector('[aria-label="Edit Second"] > span')
+    expect([...namedLabel!.children].map((label) => label.textContent)).toEqual([
+      'Section',
+      'Second',
+    ])
+    expect(container.querySelector('[aria-label="Edit Section"] > span')?.textContent).toBe(
+      'Section',
+    )
     expect(container.querySelector('[aria-label="Move Second up"]')).toBeNull()
     await click('Back')
     await click('Rearrange content›')
     expect(container.querySelector('[aria-label="Edit Second"]')).toBeNull()
+    const rearrangeLabel = container.querySelector('ol [title="Section · Second"]')
+    expect([...rearrangeLabel!.children].map((label) => label.textContent)).toEqual([
+      'Section',
+      'Second',
+    ])
     await click('Move Second up')
     expect(scroll).not.toHaveBeenCalled()
     await click('Back')
