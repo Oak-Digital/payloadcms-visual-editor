@@ -248,20 +248,30 @@ export function ArrangeEditor({
   const settingsKey = documentKey(documentInfo)
   const selectedSession =
     tab === 'settings' ? sessions[settingsKey] : selectedBlock && sessions[selectedBlock.key]
-  const selectedIndex =
-    selectedBlock &&
-    (selectedSession && expandedOrders(selectedSession)[selectedBlock.path])?.findIndex(
-      (row) => row.id === selectedBlock.id,
-    )
+  const selectedRows =
+    selectedBlock && selectedSession && expandedOrders(selectedSession)[selectedBlock.path]
+  const selectedIndex = selectedRows?.findIndex((row) => row.id === selectedBlock?.id) ?? -1
   const blockPath =
-    selectedBlock && selectedIndex !== undefined && selectedIndex >= 0
-      ? `${selectedBlock.path}.${selectedIndex}`
+    selectedBlock && selectedIndex >= 0 ? `${selectedBlock.path}.${selectedIndex}` : undefined
+  const selectedBlockRow = selectedRows?.[selectedIndex]
+  const blockLabel = selectedBlockRow?.label
+  const blockType = selectedBlockRow?.blockType
+  const blockTypeLabel =
+    selectedBlock && blockType
+      ? selectedSession?.snapshot.blockTypes?.[selectedBlock.path]?.find(
+          (type) => type.slug === blockType,
+        )?.label || humanize(blockType)
       : undefined
-  const blockLabel =
-    selectedBlock && selectedIndex !== undefined
-      ? (selectedSession && expandedOrders(selectedSession)[selectedBlock.path])?.[selectedIndex]
-          ?.label
-      : undefined
+  const blockName = blockLabel ? humanize(blockLabel) : undefined
+  const showBlockType = blockName && blockTypeLabel && blockName !== blockTypeLabel
+  const blockHeading = showBlockType ? (
+    <>
+      <span className={styles.blockTypeLabel}>{blockTypeLabel}</span>{' '}
+      <span className={styles.blockName}>{blockName}</span>
+    </>
+  ) : (
+    blockName
+  )
   useEffect(() => {
     if (!selectedBlock || committed.current.has(selectedBlock.key)) return
     const session = sessions[selectedBlock.key]
@@ -2575,8 +2585,11 @@ export function ArrangeEditor({
                     tabIndex={-1}
                     title={
                       (adding?.blockType ? `Place ${adding.label}` : undefined) ||
+                      (selectedRow ? layoutViewNode?.label : undefined) ||
+                      (showBlockType ? `${blockTypeLabel} · ${blockName}` : undefined) ||
                       layoutViewNode?.label ||
-                      (blockLabel ? humanize(blockLabel) : layoutView?.label)
+                      blockName ||
+                      layoutView?.label
                     }
                   >
                     {picker && panelContainer
@@ -2603,11 +2616,10 @@ export function ArrangeEditor({
                                       : 'Edit content'
                                     : selectedRow && layoutViewNode
                                       ? layoutViewNode.label
-                                      : blockLabel
-                                        ? humanize(blockLabel)
-                                        : blockMode === 'edit'
+                                      : blockHeading ||
+                                        (blockMode === 'edit'
                                           ? layoutView?.label || 'Page blocks'
-                                          : 'Rearrange content'}
+                                          : 'Rearrange content')}
                   </h2>
                 </div>
                 <div className={styles.headerActions}>

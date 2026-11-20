@@ -336,6 +336,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.blockTypeLabel,
+.blockName {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.blockTypeLabel {
+  font-size: 0.8em;
+  line-height: 1.2;
+  opacity: 0.75;
+}
 .blocks,
 .productRows {
   display: grid;

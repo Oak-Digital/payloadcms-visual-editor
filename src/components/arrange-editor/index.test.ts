@@ -60,7 +60,7 @@ it('separates rearranging from editing and locates the selected block after movi
         orders: {
           layout: [
             { id: 'a', label: 'First' },
-            { id: 'b', label: 'Second' },
+            { id: 'b', label: 'Second', blockType: 'section' },
           ],
         },
         blockTypes: { layout: [{ slug: 'section', label: 'Section' }] },
@@ -102,6 +102,9 @@ it('separates rearranging from editing and locates the selected block after movi
     expect(container.querySelector('ol button')?.textContent).toContain('Second')
     await click('Edit Second')
     expect(scroll).toHaveBeenCalledWith({ behavior: 'instant', block: 'start' })
+    expect(
+      [...container.querySelectorAll('header h2 > span')].map((label) => label.textContent),
+    ).toEqual(['Section', 'Second'])
     await click('Back')
     expect(container.querySelector('ol button')?.textContent).toContain('Second')
     await click('Edit Second')
@@ -114,6 +117,7 @@ it('separates rearranging from editing and locates the selected block after movi
     expect(container.querySelector('[aria-label="Add block"]')).toBeTruthy()
     await click('Add Section')
     await click('Place here at end')
+    expect(container.querySelector('header h2')?.textContent).toBe('Section')
     expect(container.textContent).not.toContain('Save draft to edit this block.')
     expect(document.querySelector('[data-draft-block] h2')?.textContent).toBe('Section')
     expect(document.querySelector('[data-draft-block] img')?.getAttribute('src')).toContain(
