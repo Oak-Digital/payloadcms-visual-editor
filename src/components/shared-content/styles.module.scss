@@ -147,6 +147,8 @@
   font: inherit;
 }
 .editor textarea {
+  field-sizing: content;
+  min-height: calc(3lh + 26px);
   max-height: 240px;
   overflow-y: auto;
   resize: none;

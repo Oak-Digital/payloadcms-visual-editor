@@ -2,7 +2,6 @@
 
 import { useId } from 'react'
 
-import { AutoSizeTextarea } from '../auto-size-textarea/index.js'
 import { MultiSelect } from './multi-select.js'
 import styles from './styles.module.scss'
 
@@ -96,10 +95,11 @@ export function ScalarField({
           ))}
         </select>
       ) : type === 'textarea' ? (
-        <AutoSizeTextarea
+        <textarea
           aria-label={label}
           disabled={disabled}
           onChange={(e) => onChange(e.target.value)}
+          rows={3}
           value={typeof value === 'string' ? value : ''}
         />
       ) : (
