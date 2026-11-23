@@ -15,7 +15,15 @@ it('keeps saved rich text open after refresh failure and retries without saving 
   document.body.append(container)
   const root = createRoot(container)
   const onClose = vi.fn()
-  refresh.mockRejectedValueOnce(new Error('Preview timed out')).mockResolvedValue(undefined)
+  let rejectRefresh!: (reason: Error) => void
+  refresh
+    .mockImplementationOnce(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectRefresh = reject
+        }),
+    )
+    .mockResolvedValue(undefined)
   try {
     await act(() =>
       root.render(
@@ -27,14 +35,26 @@ it('keeps saved rich text open after refresh failure and retries without saving 
         }),
       ),
     )
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        origin: window.location.origin,
-        source: container.querySelector('iframe')!.contentWindow,
-        data: { type: 'payload-visual-editor:saved' },
-      }),
-    )
+    const send = (type: string) =>
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          origin: window.location.origin,
+          source: container.querySelector('iframe')!.contentWindow,
+          data: { type },
+        }),
+      )
+    const status = () => container.querySelector('[role="status"]')?.textContent
+    expect(status()).toBe('Opening editor…')
+    await act(() => {
+      send('payload-visual-editor:loaded')
+    })
+    expect(status()).toBeUndefined()
+    send('payload-visual-editor:saved')
     await act(() => container.querySelector('button')!.click())
+    expect(status()).toBe('Updating preview…')
+    expect(container.querySelector('button')!.disabled).toBe(true)
+    await act(() => rejectRefresh(new Error('Preview timed out')))
+    expect(status()).toBeUndefined()
     expect(container.querySelector('[role="alert"]')?.textContent).toBe('Preview timed out')
     expect(onClose).not.toHaveBeenCalled()
     expect(container.querySelector('button')?.textContent).toBe('Retry preview update')

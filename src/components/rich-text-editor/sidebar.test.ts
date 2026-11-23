@@ -40,6 +40,7 @@ it('preserves structured values, ignores unrelated frames, and synchronizes undo
   }
   await render(original)
   const frame = container.querySelector('iframe')!
+  const status = () => container.querySelector('[role="status"]')?.textContent
   const post = vi.spyOn(frame.contentWindow!, 'postMessage')
   const send = async (
     type: string,
@@ -51,11 +52,16 @@ it('preserves structured values, ignores unrelated frames, and synchronizes undo
       window.dispatchEvent(new MessageEvent('message', { data: { type, value }, origin, source }))
     })
   }
+  expect(status()).toBe('Opening editor…')
   await send('payload-visual-editor:ready')
   expect(post).toHaveBeenLastCalledWith(
     { type: 'payload-visual-editor:initial', value: original },
     window.location.origin,
   )
+  await send('payload-visual-editor:loaded', undefined, window)
+  expect(status()).toBe('Opening editor…')
+  await send('payload-visual-editor:loaded')
+  expect(status()).toBeUndefined()
   await send('payload-visual-editor:changed', edited, window)
   await send(
     'payload-visual-editor:changed',

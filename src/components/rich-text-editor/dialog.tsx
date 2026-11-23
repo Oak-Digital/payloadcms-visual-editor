@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { PayloadCMSDocument } from '../../types.js'
 
 import { usePreviewRefresh } from '../../hooks/use-preview-refresh.js'
+import { RichTextLoading } from './loading.js'
 import styles from './styles.module.scss'
 
 export function RichTextDialog({
@@ -20,6 +21,8 @@ export function RichTextDialog({
 }) {
   const refreshPreview = usePreviewRefresh()
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [closing, setClosing] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const frame = useRef<HTMLIFrameElement>(null)
   const saved = useRef(false)
@@ -40,20 +43,24 @@ export function RichTextDialog({
       if (event.data?.type === 'payload-visual-editor:changed') {
         dirty.current = true
       }
+      if (event.data?.type === 'payload-visual-editor:loaded') setLoading(false)
     }
     window.addEventListener('message', receive)
     return () => window.removeEventListener('message', receive)
   }, [])
   const close = () => {
+    if (closing) return
     if (dirty.current && !window.confirm('Discard unsaved rich-text changes?')) {
       return
     }
     if (saved.current) {
       setError('')
+      setClosing(true)
       void refreshPreview()
         .then(onClose)
         .catch((cause) => {
           setError(cause instanceof Error ? cause.message : 'Unable to update preview.')
+          setClosing(false)
         })
     } else {
       onClose()
@@ -70,15 +77,20 @@ export function RichTextDialog({
       }}
       ref={dialog}
     >
-      <button className={styles.close} onClick={close} type="button">
+      <button className={styles.close} disabled={closing} onClick={close} type="button">
         {error ? 'Retry preview update' : 'Close editor'}
       </button>
       {error && <p role="alert">{error}</p>}
-      <iframe
-        ref={frame}
-        src={`${adminRoute}/visual-rich-text?${new URLSearchParams({ id: String(documentInfo.id), collection: documentInfo.collection, locale: documentInfo.locale || '', path })}`}
-        title="Rich-text editor"
-      />
+      <div className={styles.frame}>
+        <iframe
+          aria-busy={loading || closing}
+          inert={loading || closing}
+          ref={frame}
+          src={`${adminRoute}/visual-rich-text?${new URLSearchParams({ id: String(documentInfo.id), collection: documentInfo.collection, locale: documentInfo.locale || '', path })}`}
+          title="Rich-text editor"
+        />
+        {(loading || closing) && <RichTextLoading closing={closing} />}
+      </div>
     </dialog>
   )
 }

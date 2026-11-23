@@ -1,6 +1,6 @@
 'use client'
 
-import { type ComponentProps, useLayoutEffect, useRef, useState } from 'react'
+import { type ComponentProps, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import { RichTextSidebar } from './sidebar.js'
@@ -15,7 +15,7 @@ export function RichTextOverlay({
   open,
   portalDocument = anchor.ownerDocument,
   ...editor
-}: ComponentProps<typeof RichTextSidebar> & {
+}: Omit<ComponentProps<typeof RichTextSidebar>, 'closing'> & {
   anchor: HTMLElement
   open: boolean
   label?: string
@@ -24,6 +24,45 @@ export function RichTextOverlay({
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [expanded, setExpanded] = useState(false)
+  const [closing, setClosing] = useState<Element>()
+  const previewRoot = useRef<Element>(null)
+  const edited = useRef(false)
+  const collection = editor.documentInfo.collection
+  useEffect(() => {
+    if (!open || !closing) return
+    const finish = () => {
+      if (
+        closing.isConnected &&
+        closing.getAttribute('data-payload-preview-pending') === collection
+      )
+        return
+      observer.disconnect()
+      setClosing(undefined)
+      onConfirm()
+    }
+    const observer = new MutationObserver(finish)
+    observer.observe(closing, {
+      attributes: true,
+      attributeFilter: ['data-payload-preview-pending'],
+    })
+    if (closing.parentNode) observer.observe(closing.parentNode, { childList: true })
+    finish()
+    return () => observer.disconnect()
+  }, [closing, collection, open, onConfirm])
+
+  function confirm() {
+    if (editor.disabled || expanded || closing) return
+    const preview = previewRoot.current
+    if (
+      edited.current &&
+      preview?.getAttribute('data-payload-live-preview') === String(editor.documentInfo.id) &&
+      preview.getAttribute('data-payload-preview-pending') === collection
+    ) {
+      setClosing(preview)
+    } else {
+      onConfirm()
+    }
+  }
   useLayoutEffect(() => {
     const element = dialog.current
     const canvas = anchor.ownerDocument.defaultView
@@ -75,6 +114,8 @@ export function RichTextOverlay({
     const element = dialog.current
     const host = portalDocument.defaultView
     if (!element || !host || !open) return
+    edited.current = false
+    previewRoot.current = anchor.closest('[data-payload-live-preview]')
     element.showModal()
     const focus = host.requestAnimationFrame(() => element.querySelector('button')?.focus())
     return () => {
@@ -94,12 +135,12 @@ export function RichTextOverlay({
         event.stopPropagation()
         if (event.key === 'Escape') {
           event.preventDefault()
-          if (!editor.disabled && !expanded) onConfirm()
+          confirm()
         }
       }}
       onCancel={(event) => {
         event.preventDefault()
-        if (!editor.disabled && !expanded) onConfirm()
+        confirm()
       }}
     >
       <header className={styles.overlayHeader}>
@@ -110,8 +151,8 @@ export function RichTextOverlay({
         <button
           className={styles.confirm}
           type="button"
-          disabled={editor.disabled || expanded}
-          onClick={onConfirm}
+          disabled={editor.disabled || expanded || Boolean(closing)}
+          onClick={confirm}
         >
           <EditorIcon name="check" />
           Confirm
@@ -119,9 +160,13 @@ export function RichTextOverlay({
       </header>
       <RichTextSidebar
         {...editor}
-        onEscape={() => {
-          if (!expanded) onConfirm()
+        closing={Boolean(closing)}
+        disabled={editor.disabled || Boolean(closing)}
+        onChange={(value) => {
+          edited.current = true
+          editor.onChange(value)
         }}
+        onEscape={confirm}
         onDrawerChange={setExpanded}
       />
     </dialog>,

@@ -4,7 +4,7 @@ import type { DefaultTypedEditorState } from '@payloadcms/richtext-lexical'
 
 import { RenderLexical } from '@payloadcms/richtext-lexical/client'
 import { DocumentInfoProvider, Form, useAuth, useConfig } from '@payloadcms/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import styles from './styles.module.scss'
 
@@ -51,6 +51,29 @@ export function RichTextEditorView() {
   const [status, setStatus] = useState('Loading editor…')
   const [busy, setBusy] = useState(false)
   const [parameters, setParameters] = useState<Record<string, string>>()
+  const editor = useRef<HTMLElement>(null)
+  const loaded = useRef(false)
+
+  useEffect(() => {
+    const element = editor.current
+    if (!element || loaded.current) return
+    const report = () => {
+      if (!element.querySelector('[contenteditable="true"], [role="alert"]')) return
+      observer.disconnect()
+      loaded.current = true
+      window.parent.postMessage({ type: 'payload-visual-editor:loaded' }, window.location.origin)
+    }
+    // RenderLexical loads the configured field separately from the iframe and the initial value.
+    const observer = new MutationObserver(report)
+    observer.observe(element, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['contenteditable'],
+    })
+    report()
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search)
@@ -218,7 +241,7 @@ export function RichTextEditorView() {
   }
 
   return (
-    <main className={`${styles.editor} ${embedded ? styles.embeddedEditor : ''}`}>
+    <main className={`${styles.editor} ${embedded ? styles.embeddedEditor : ''}`} ref={editor}>
       {!embedded && <h1>Edit rich text</h1>}
       {error && <p role="alert">{error}</p>}
       {status && <p role="status">{status}</p>}

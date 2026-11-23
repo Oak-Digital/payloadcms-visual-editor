@@ -913,10 +913,10 @@ it('routes contextual block actions to their list and hides them in chooser and 
   }
 })
 
-it('opens canvas rich text in an anchored overlay and retains structured edits after confirming', async () => {
+it('shows rich-text opening and preview feedback and retains structured edits after confirming', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   document.body.innerHTML =
-    '<div data-payload-path="body" data-payload-type="richText">Original</div><div id="editor"></div>'
+    '<div data-payload-live-preview="overlay-test"><div data-payload-path="body" data-payload-type="richText">Original</div></div><div id="editor"></div>'
   const container = document.getElementById('editor')!
   const root = createRoot(container)
   const anchor = document.querySelector<HTMLElement>('[data-payload-path]')!
@@ -973,6 +973,8 @@ it('opens canvas rich text in an anchored overlay and retains structured edits a
     expect(dialog.open).toBe(true)
     expect(container.contains(dialog)).toBe(false)
     const frame = dialog.querySelector('iframe')!
+    const status = () => dialog.querySelector('[role="status"]')?.textContent
+    const preview = anchor.parentElement!
     expect(frame).toBe(warmedFrame)
     const send = async (type: string, value?: unknown) =>
       act(async () =>
@@ -984,7 +986,11 @@ it('opens canvas rich text in an anchored overlay and retains structured edits a
           }),
         ),
       )
+    expect(status()).toBe('Opening editor…')
     await send('payload-visual-editor:ready')
+    expect(status()).toBe('Opening editor…')
+    await send('payload-visual-editor:loaded')
+    expect(status()).toBeUndefined()
     await send('payload-visual-editor:changed', edited)
     const drawer = async (expanded: boolean) =>
       act(async () =>
@@ -1003,12 +1009,18 @@ it('opens canvas rich text in an anchored overlay and retains structured edits a
     expect(dialog.open).toBe(true)
     await drawer(false)
     expect(dialog.style.height).toBe('340px')
+    preview.setAttribute('data-payload-preview-pending', 'pages')
     await act(async () => dialog.querySelector('button')!.click())
+    expect(dialog.open).toBe(true)
+    expect(status()).toBe('Updating preview…')
+    expect(dialog.querySelector('button')!.disabled).toBe(true)
+    await act(async () => preview.removeAttribute('data-payload-preview-pending'))
     expect(document.querySelector('dialog')!.open).toBe(false)
     expect(document.activeElement).toBe(anchor)
     await act(async () => anchor.click())
     const reopened = document.querySelector<HTMLIFrameElement>('dialog iframe')!
     expect(reopened).toBe(frame)
+    expect(status()).toBeUndefined()
     const post = vi.spyOn(reopened.contentWindow!, 'postMessage')
     await act(async () =>
       window.dispatchEvent(
@@ -1026,6 +1038,7 @@ it('opens canvas rich text in an anchored overlay and retains structured edits a
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
     await act(async () => window.dispatchEvent(new Event('resize')))
     expect(document.querySelector('dialog')!.style.width).toBe('366px')
+    preview.setAttribute('data-payload-preview-pending', 'pages')
     await act(async () =>
       document.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true })),
     )

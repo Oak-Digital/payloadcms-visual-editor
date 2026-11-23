@@ -170,6 +170,8 @@ Wrap the host's rendered blocks with `data-payload-live-preview`. The canvas dis
 
 Render the returned document with the host's actual block components. Pass `rowPaths` to `bindSourceMap` so moved rows retain their original editing paths; remap explicit field attributes similarly. Debounce requests, ignore stale responses, preserve the last successful preview on failure, and dispatch `payload:preview-rendered` after committing the result so canvas bindings refresh. The host owns block/media DOM while this bridge is present. Without it, the plugin uses its neutral draft cards and immediate DOM previews.
 
+For rich-text close feedback, set `data-payload-live-preview` to the owning document ID and `data-payload-preview-pending` to its collection slug while its preview request is pending. Remove the pending attribute when the updated preview commits or the request fails or resets.
+
 ## Reusable layouts
 
 Opt a single relationship into layout editing with `custom: { visualEditorLayout: 'layout' }`, where the value is the source's blocks path. Enable both collections in the plugin and enable native drafts on the source. Bind rendered source blocks to their actual owner and source map; never reuse the parent page's ownership. The host preview boundary must render both collection types and dispatch `payload:preview-request` when a source boundary mounts so pending sessions can be replayed.

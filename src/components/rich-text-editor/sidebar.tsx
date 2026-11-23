@@ -1,14 +1,16 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import type { PayloadCMSDocument } from '../../types.js'
 
+import { RichTextLoading } from './loading.js'
 import styles from './styles.module.scss'
 
 /** Keep the host's configured Lexical features inside its admin providers. */
 export function RichTextSidebar({
   adminRoute,
+  closing = false,
   disabled,
   documentInfo,
   onChange,
@@ -19,6 +21,7 @@ export function RichTextSidebar({
   value,
 }: {
   adminRoute: string
+  closing?: boolean
   disabled: boolean
   documentInfo: PayloadCMSDocument
   onEscape?: () => void
@@ -31,6 +34,7 @@ export function RichTextSidebar({
   const frame = useRef<HTMLIFrameElement>(null)
   const currentValue = useRef(value)
   const ready = useRef(false)
+  const [loading, setLoading] = useState(true)
   const latest = useRef({ disabled, onChange, onEscape, onDrawerChange, value })
   latest.current = { disabled, onChange, onEscape, onDrawerChange, value }
   useEffect(() => {
@@ -60,6 +64,7 @@ export function RichTextSidebar({
           host.location.origin,
         )
       }
+      if (event.data?.type === 'payload-visual-editor:loaded') setLoading(false)
       if (
         event.data?.type === 'payload-visual-editor:changed' &&
         !latest.current.disabled &&
@@ -82,12 +87,15 @@ export function RichTextSidebar({
     }
   }, [value])
   return (
-    <div className={styles.sidebar} inert={disabled}>
+    <div className={`${styles.sidebar} ${styles.frame}`}>
       <iframe
+        aria-busy={loading || closing}
+        inert={disabled || loading || closing}
         ref={frame}
         src={`${adminRoute}/visual-rich-text?${new URLSearchParams({ id: String(documentInfo.id), collection: documentInfo.collection, embedded: 'true', locale: documentInfo.locale || '', mode: 'stage', path, ...(schemaPath ? { schemaPath } : {}) })}`}
         title="Rich-text editor"
       />
+      {(loading || closing) && <RichTextLoading closing={closing} />}
     </div>
   )
 }

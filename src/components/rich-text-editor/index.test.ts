@@ -83,7 +83,7 @@ it('opens empty rich text without changing content and preserves subsequent edit
     // Exercise the real Lexical constraint instead of accepting arbitrary JSON in the stub.
     editor.setEditorState(editor.parseEditorState(JSON.stringify(initialValue)))
     editor.setEditorState(editor.parseEditorState(JSON.stringify(value)))
-    return createElement('div', { role: 'textbox' }, 'Rich-text editor')
+    return createElement('div', { contentEditable: true, role: 'textbox' })
   })
   const initial = async (value: DefaultTypedEditorState, origin = window.location.origin) => {
     await act(async () =>
@@ -98,11 +98,15 @@ it('opens empty rich text without changing content and preserves subsequent edit
   }
   const changes = () =>
     post.mock.calls.filter(([data]) => data.type === 'payload-visual-editor:changed')
+  const loaded = () =>
+    post.mock.calls.filter(([data]) => data.type === 'payload-visual-editor:loaded')
   try {
     await act(async () => root.render(createElement(RichTextEditorView)))
     expect(container.querySelector('[role="textbox"]')).toBeNull()
+    expect(loaded()).toHaveLength(0)
     await initial(empty)
     expect(container.querySelector('[role="textbox"]')).not.toBeNull()
+    expect(loaded()).toHaveLength(1)
     const props = lexical.render.mock.lastCall![0]
     expect(props.value.root.children).toHaveLength(1)
     expect(props.value.root.children[0]).toMatchObject({ type: 'paragraph', children: [] })
@@ -124,6 +128,7 @@ it('opens empty rich text without changing content and preserves subsequent edit
     await initial(populated)
     expect(lexical.render.mock.lastCall![0].initialValue).toBe(populated)
     expect(changes()).toHaveLength(1)
+    expect(loaded()).toHaveLength(1)
   } finally {
     await act(async () => root.unmount())
     container.remove()
