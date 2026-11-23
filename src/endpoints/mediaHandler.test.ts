@@ -49,6 +49,22 @@ function fixture() {
 }
 const handler = createMediaHandler({ pages: true })
 describe('media browsing permissions', () => {
+  it('browses an opted-in image list and respects upload creation access', async () => {
+    const { req, create } = fixture()
+    const field = req.payload.config.collections[0].fields![0]
+    Object.assign(field, { hasMany: true })
+    expect((await handler(req as never)).status).toBe(400)
+    Object.assign(field, { custom: { visualEditorImages: true } })
+    create.mockResolvedValue(true)
+    const response = await handler(req as never)
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      collection: 'photos',
+      canUpload: true,
+      docs: [{ id: 'photo', filename: 'watch.png' }],
+    })
+  })
+
   it('derives collection and restrictions and paginates with read access', async () => {
     const { req } = fixture()
     const response = await handler(req as never)

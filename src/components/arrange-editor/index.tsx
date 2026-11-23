@@ -12,7 +12,7 @@ import {
 } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 
-import type { Annotation, PayloadCMSDocument } from '../../types.js'
+import type { Annotation, MediaChoice, PayloadCMSDocument } from '../../types.js'
 
 import { workspaceMemory, canResumeSession } from '../../utils/workspace-memory.js'
 import { validPageRecovery } from '../../utils/recovery-validation.js'
@@ -32,7 +32,7 @@ import {
   remapArrangePath,
 } from '../../utils/arrange.js'
 import { documentKey, fieldDocument } from '../../utils/field-target.js'
-import { type MediaChoice, MediaPicker } from '../media-picker/index.js'
+import { MediaPicker } from '../media-picker/index.js'
 import { imageFieldAt, previewImages } from '../media-picker/preview.js'
 import { EditorRequestError } from '../../utils/editor-error.js'
 import { PublishReview, type PublishReviewItem } from '../publish-review/index.js'
@@ -48,6 +48,7 @@ import styles from './styles.module.scss'
 import { RecoveryPanel } from './recovery-panel.js'
 import { ArrayEditor } from './array-editor.js'
 import { ReferenceField } from './reference-field.js'
+import { ImageListField } from './image-list-field.js'
 import { NestedList } from './nested-list.js'
 import { CanvasBlockControls } from './canvas-block-controls.js'
 import { BlockPlacement } from './block-placement.js'
@@ -60,7 +61,7 @@ type Session = {
     { id: string; blockType: string; sourceId?: string; layoutSource?: LayoutSource }[]
   >
   changes: Record<string, unknown>
-  media: Record<string, MediaChoice>
+  media: Record<string, MediaChoice | MediaChoice[]>
   orders: Record<string, string[]>
   owner: PayloadCMSDocument
   snapshot: ArrangeSnapshot
@@ -437,6 +438,15 @@ export function ArrangeEditor({
     return () => elements.forEach((element) => element.removeAttribute('data-arrange-hovered'))
   }, [hovered, active, tab, documentInfo, previewEpoch])
   const [picker, setPicker] = useState<Target>()
+  const pickerSession = picker && sessions[picker.key]
+  const pickerField = picker && pickerSession?.snapshot.fields[picker.path]
+  const pickerValue = picker && pickerSession?.changes[picker.path]
+  const pickerIds =
+    pickerField?.type === 'upload-list'
+      ? Array.isArray(pickerValue)
+        ? pickerValue
+        : pickerField.value
+      : undefined
   const pickerOrders = useMemo(() => {
     const session = picker && sessions[picker.key]
     return session
@@ -603,7 +613,7 @@ export function ArrangeEditor({
       return
     }
     if (pickerSelection) setPickerSelection(undefined)
-    else if (picker) setPicker(undefined)
+    else if (picker) closePicker()
     else if (adding)
       setAdding(adding.blockType ? { key: adding.key, path: adding.path } : undefined)
     else if (tab === 'revisions' || tab === 'changes' || tab === 'menu') {
@@ -680,9 +690,10 @@ export function ArrangeEditor({
     target &&
     session &&
     (Object.hasOwn(session.changes, target.path) ? session.changes[target.path] : field?.value)
+  const pendingMedia = target && session?.media[target.path]
   const imagePreview =
     field?.type === 'upload' && target && session
-      ? session.media[target.path]?.url ||
+      ? (!Array.isArray(pendingMedia) && pendingMedia?.url) ||
         (typeof document !== 'undefined'
           ? Array.from(document.querySelectorAll<HTMLElement>('[data-payload-type="upload"]'))
               .filter(
@@ -1341,16 +1352,19 @@ export function ArrangeEditor({
     const mediaAnnotations = Object.values(sessions)
       .filter((session) => !committed.current.has(documentKey(session.owner)))
       .flatMap((session) =>
-        Object.entries(session.media).map(
-          ([path, media]) =>
-            ({
-              media,
-              payloadCMS: {
-                document: session.owner,
-                path,
-                value: String(media.id),
-              },
-            }) as Annotation,
+        Object.entries(session.media).flatMap(([path, media]) =>
+          Array.isArray(media)
+            ? []
+            : [
+                {
+                  media,
+                  payloadCMS: {
+                    document: session.owner,
+                    path,
+                    value: String(media.id),
+                  },
+                } as Annotation,
+              ],
         ),
       )
     if (!document.querySelector('[data-payload-live-preview]'))
@@ -1387,7 +1401,7 @@ export function ArrangeEditor({
       placedBlock.current = undefined
   }, [active, busy, selectedBlock, previewEpoch])
 
-  function stage(target: Target, value: unknown, media?: MediaChoice) {
+  function stage(target: Target, value: unknown, media?: MediaChoice | MediaChoice[]) {
     const current = sessions[target.key]
     if (
       !current ||
@@ -1415,6 +1429,33 @@ export function ArrangeEditor({
       }
     })
     setStatus('')
+  }
+
+  function closePicker() {
+    setPickerSelection(undefined)
+    setPicker(undefined)
+    if (picker && panelContainer) {
+      requestAnimationFrame(() => fieldButtons.current.get(picker.path)?.focus())
+    }
+  }
+
+  function applyPickerSelection(media: MediaChoice) {
+    if (!picker || !pickerSession || busy || needsSync) return
+    if (pickerField?.type === 'upload-list' && pickerIds) {
+      if (
+        pickerIds.includes(media.id) ||
+        (pickerField.maxRows !== undefined && pickerIds.length >= pickerField.maxRows)
+      )
+        return
+      const current = pickerSession.media[picker.path]
+      const retained = Array.isArray(current)
+        ? current.filter(({ id }) => pickerIds.includes(id))
+        : []
+      stage(picker, [...pickerIds, media.id], [...retained, media])
+    } else {
+      stage(picker, media.id, media)
+    }
+    closePicker()
   }
 
   const canvasLists = useMemo(
@@ -2280,7 +2321,9 @@ export function ArrangeEditor({
         className={inlineFields ? styles.inlineField : undefined}
       >
         {!inlineFields && field.type !== 'relationship' && (
-          <h3>{field.type === 'upload' ? 'Image' : 'Text'}</h3>
+          <h3>
+            {field.type === 'upload-list' ? 'Images' : field.type === 'upload' ? 'Image' : 'Text'}
+          </h3>
         )}
         {!inlineFields && field.type !== 'relationship' && (
           <small className={styles.path}>{session && fieldLabel(target.path, session)}</small>
@@ -2356,6 +2399,16 @@ export function ArrangeEditor({
             />
           </button>
         )}
+        {field.type === 'upload-list' && (
+          <ImageListField
+            field={field}
+            ids={Array.isArray(value) ? value : field.value}
+            pendingImages={Array.isArray(pendingMedia) ? pendingMedia : []}
+            disabled={busy || needsSync}
+            onAdd={() => setPicker(target)}
+            onChange={(ids) => stage(target, ids)}
+          />
+        )}
         {field.type === 'richText' && session && !richTextAnchor && (
           <RichTextSidebar
             key={`${target.key}:${target.path}`}
@@ -2427,14 +2480,16 @@ export function ArrangeEditor({
               ? `${pendingValue.length} selected`
               : descriptor.choices.find((choice) => same(choice.value, pendingValue))?.label ||
                 'No content selected'
-            : descriptor.type === 'upload'
-              ? pendingValue
-                ? 'Selected image'
-                : 'No image selected'
-              : descriptor.type === 'relationship'
-                ? descriptor.choices.find((choice) => choice.id === pendingValue)?.label ||
-                  'No layout selected'
-                : recoveryValue(pendingValue).replace(/\s+/g, ' ')
+            : descriptor.type === 'upload-list'
+              ? `${Array.isArray(pendingValue) ? pendingValue.length : 0} selected`
+              : descriptor.type === 'upload'
+                ? pendingValue
+                  ? 'Selected image'
+                  : 'No image selected'
+                : descriptor.type === 'relationship'
+                  ? descriptor.choices.find((choice) => choice.id === pendingValue)?.label ||
+                    'No layout selected'
+                  : recoveryValue(pendingValue).replace(/\s+/g, ' ')
     const expanded = Boolean(inlineFields && target?.path === path)
     const controlId = `${fieldId}-${index}`
     return (
@@ -2756,15 +2811,9 @@ export function ArrangeEditor({
                   adminRoute={adminRoute}
                   apiRoute={apiRoute}
                   documentInfo={sessions[picker.key].owner}
-                  onClose={() => {
-                    setPickerSelection(undefined)
-                    setPicker(undefined)
-                  }}
-                  onSelect={(media) => {
-                    stage(picker, media.id, media)
-                    setPickerSelection(undefined)
-                    setPicker(undefined)
-                  }}
+                  onClose={closePicker}
+                  onSelect={applyPickerSelection}
+                  excludedIds={pickerIds}
                   selected={pickerSelection}
                   onSelectionChange={setPickerSelection}
                   path={picker.path}
@@ -3403,9 +3452,11 @@ export function ArrangeEditor({
                                   ? 'Products changed'
                                   : session.snapshot.fields[path].type === 'upload'
                                     ? 'Image replaced'
-                                    : session.snapshot.fields[path].type === 'richText'
-                                      ? 'Formatted text edited'
-                                      : String(session.changes[path])}
+                                    : session.snapshot.fields[path].type === 'upload-list'
+                                      ? 'Images changed'
+                                      : session.snapshot.fields[path].type === 'richText'
+                                        ? 'Formatted text edited'
+                                        : String(session.changes[path])}
                               </small>
                             </button>
                             <button
@@ -3674,15 +3725,9 @@ export function ArrangeEditor({
           adminRoute={adminRoute}
           apiRoute={apiRoute}
           documentInfo={sessions[picker.key].owner}
-          onClose={() => {
-            setPickerSelection(undefined)
-            setPicker(undefined)
-          }}
-          onSelect={(media) => {
-            stage(picker, media.id, media)
-            setPickerSelection(undefined)
-            setPicker(undefined)
-          }}
+          onClose={closePicker}
+          onSelect={applyPickerSelection}
+          excludedIds={pickerIds}
           selected={pickerSelection}
           onSelectionChange={setPickerSelection}
           path={picker.path}

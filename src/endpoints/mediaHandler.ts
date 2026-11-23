@@ -1,6 +1,11 @@
 import type { CollectionSlug, PayloadHandler, TypedLocale } from 'payload'
 import { appendDraftBlocks } from '../utils/draft-blocks.js'
-import { assertUploadAccess, mediaWhere, uploadTargets } from '../utils/upload-fields.js'
+import {
+  assertUploadAccess,
+  mediaChoice,
+  mediaWhere,
+  uploadTargets,
+} from '../utils/upload-fields.js'
 
 export const createMediaHandler =
   (collections: Partial<Record<CollectionSlug, true>>): PayloadHandler =>
@@ -79,15 +84,7 @@ export const createMediaHandler =
         api: req.payload.config.routes.api,
         page: results.page,
         totalPages: results.totalPages,
-        docs: results.docs.map((doc) => ({
-          id: doc.id,
-          url: doc.url,
-          thumbnailURL: doc.thumbnailURL || doc.sizes?.thumbnail?.url || doc.url,
-          filename: doc.filename,
-          alt: typeof doc.alt === 'string' ? doc.alt : '',
-          focalX: doc.focalX,
-          focalY: doc.focalY,
-        })),
+        docs: results.docs.map(mediaChoice),
       })
     } catch (error) {
       req.payload.logger.error({ err: error }, 'Visual editor media request failed')

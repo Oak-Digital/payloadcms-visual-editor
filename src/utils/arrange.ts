@@ -1,4 +1,5 @@
 import type { FieldLayout } from './field-layout.js'
+import type { MediaChoice } from '../types.js'
 
 export type LayoutSource = {
   collection: string
@@ -30,6 +31,13 @@ export type ArrangeField = {
   localized?: boolean
 } & (
   | { type: 'richText' | 'text' | 'textarea' | 'upload'; value: unknown; schemaPath?: string }
+  | {
+      type: 'upload-list'
+      value: MediaChoice['id'][]
+      images: MediaChoice[]
+      minRows: number
+      maxRows?: number
+    }
   | {
       type: 'relationship'
       value: string | null

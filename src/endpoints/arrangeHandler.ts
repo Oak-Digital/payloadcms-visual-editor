@@ -39,7 +39,7 @@ import { appendDraftBlocks } from '../utils/draft-blocks.js'
 import { layoutUsages } from '../utils/layout-references.js'
 import { populatePreview } from '../utils/populate-preview.js'
 import { buildSourceMap } from '../utils/source-map.js'
-import { uploadTargets, validateMedia } from '../utils/upload-fields.js'
+import { isImageList, mediaChoice, uploadTargets, validateMedia } from '../utils/upload-fields.js'
 
 export const createArrangeHandler =
   (
@@ -274,7 +274,35 @@ export const createArrangeHandler =
           if (type === 'richText') {
             assertSupportedRichText(resolved.field, resolved.value ?? emptyRichText())
           }
-          if (type === 'text' || type === 'textarea' || type === 'upload' || type === 'richText') {
+          if (isImageList(resolved.field)) {
+            const { maxRows, minRows, relationTo, required } = resolved.field
+            const value = resolved.value ?? []
+            snapshot.fields[path] = {
+              type: 'upload-list',
+              value,
+              images:
+                body.action === 'read' && value.length
+                  ? await req.payload
+                      .find({
+                        collection: relationTo,
+                        where: { id: { in: value } },
+                        depth: 0,
+                        limit: value.length,
+                        overrideAccess: false,
+                        req,
+                      })
+                      .then(({ docs }) => docs.map(mediaChoice))
+                      .catch(() => [])
+                  : [],
+              minRows: minRows ?? (required ? 1 : 0),
+              maxRows,
+            }
+          } else if (
+            type === 'text' ||
+            type === 'textarea' ||
+            type === 'upload' ||
+            type === 'richText'
+          ) {
             snapshot.fields[path] = {
               type,
               ...(type === 'richText'
@@ -466,6 +494,7 @@ export const createArrangeHandler =
           validateBlockControl(field, change.value)
         } else if (
           field.type !== 'upload' &&
+          field.type !== 'upload-list' &&
           field.type !== 'reference' &&
           typeof change.value !== 'string'
         ) {
@@ -491,18 +520,12 @@ export const createArrangeHandler =
             proposed,
           )
         }
-        if (snapshot.fields[change.path].type === 'upload') {
+        if (['upload', 'upload-list'].includes(snapshot.fields[change.path].type)) {
           const target = uploadTargets(collection.fields, proposed).get(change.path)
           if (!target) {
             throw new Error('Unsupported image field')
           }
-          await validateMedia(
-            target,
-            change.value as null | number | string,
-            req,
-            proposed,
-            body.id,
-          )
+          await validateMedia(target, change.value, req, proposed, body.id)
         }
       }
       if (body.action === 'fields') {

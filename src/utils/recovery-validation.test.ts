@@ -85,3 +85,19 @@ it('recovers scalar and reference controls and rejects malformed option descript
   fields['layout.0.order'].options = [null as never]
   expect(validPageRecovery(recovery)).toBe(false)
 })
+
+it('recovers pending ordered image IDs and their thumbnails', () => {
+  const p = page()
+  const path = 'layout.0.chapters.0.images'
+  const recovery = {
+    ...p,
+    snapshot: {
+      ...p.snapshot,
+      fields: { [path]: { type: 'upload-list', value: [], images: [], minRows: 0, maxRows: 2 } },
+    },
+    changes: { [path]: ['photo'] },
+    media: { [path]: [{ id: 'photo', url: '/photo.jpg' }] },
+  }
+  expect(validPageRecovery(recovery)).toBe(true)
+  expect(validPageRecovery({ ...recovery, media: { [path]: [null] } })).toBe(false)
+})

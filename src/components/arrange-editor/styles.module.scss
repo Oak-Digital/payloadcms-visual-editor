@@ -1250,3 +1250,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.imageListLabel {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+
+  img {
+    width: 36px;
+    height: 36px;
+    flex: none;
+    border-radius: 4px;
+    object-fit: cover;
+  }
+}

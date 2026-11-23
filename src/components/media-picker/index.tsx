@@ -3,18 +3,9 @@
 import type { ArrangeOrder } from '../../utils/arrange.js'
 
 import { useEffect, useRef, useState } from 'react'
-import type { PayloadCMSDocument } from '../../types.js'
+import type { MediaChoice, PayloadCMSDocument } from '../../types.js'
 import styles from './styles.module.scss'
 
-export type MediaChoice = {
-  id: string | number
-  url: string
-  thumbnailURL?: string
-  filename?: string
-  focalX?: number
-  focalY?: number
-  alt?: string
-}
 type Results = {
   docs: MediaChoice[]
   page: number
@@ -28,6 +19,7 @@ export function MediaPicker({
   apiRoute,
   documentInfo,
   draftOrders,
+  excludedIds,
   path,
   onClose,
   onSelect,
@@ -41,6 +33,7 @@ export function MediaPicker({
   documentInfo: PayloadCMSDocument
   path: string
   draftOrders?: ArrangeOrder[]
+  excludedIds?: MediaChoice['id'][]
   onClose: () => void
   onSelect: (media: MediaChoice) => void
   selected?: MediaChoice
@@ -179,7 +172,12 @@ export function MediaPicker({
           <div className={styles.grid} aria-label="Available images" aria-busy={busy}>
             {!busy &&
               results?.docs.map((media) => (
-                <button type="button" key={media.id} onClick={() => changeSelection(media)}>
+                <button
+                  type="button"
+                  key={media.id}
+                  disabled={excludedIds?.includes(media.id)}
+                  onClick={() => changeSelection(media)}
+                >
                   <img src={media.thumbnailURL || media.url} alt="" loading="lazy" />
                   <span>{media.filename || media.alt || String(media.id)}</span>
                 </button>

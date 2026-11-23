@@ -228,6 +228,10 @@ export function buildSourceMap(fields: Field[], document: unknown, controls = fa
   const result: SourceMap = sourceMap
   if (isRecord(document))
     for (const [path, { field, siblingData }] of uploadTargets(fields, document)) {
+      if (field.hasMany) {
+        if (controls) result[path] = { type: 'control' }
+        continue
+      }
       const value = siblingData[field.name]
       const id = isRecord(value) ? value.id : value
       if (id == null || typeof id === 'string' || typeof id === 'number')

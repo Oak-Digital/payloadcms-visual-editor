@@ -102,6 +102,61 @@ function fixture(enabled: Record<string, true> = { pages: true }) {
 }
 
 describe('arrange editor batch', () => {
+  it('edits opted-in image lists at the original chapter path before moving rows', async () => {
+    const { block, call, doc, payload } = fixture()
+    block.blocks[0].fields.push({
+      name: 'chapters',
+      type: 'array',
+      fields: [
+        {
+          name: 'images',
+          type: 'upload',
+          relationTo: 'media',
+          hasMany: true,
+          maxRows: 2,
+          custom: { visualEditorImages: true },
+        },
+        { name: 'attachments', type: 'upload', relationTo: 'media', hasMany: true },
+      ],
+    })
+    Object.assign(doc.layout[0], {
+      chapters: [{ id: 'chapter-a', images: ['old'] }, { id: 'chapter-b' }],
+    })
+    const first = { id: 'old', mimeType: 'image/jpeg', url: '/old.jpg' }
+    const second = { id: 'new', mimeType: 'image/jpeg', url: '/new.jpg' }
+    payload.find.mockResolvedValueOnce({ docs: [first] })
+    const snapshot = await (await call()).json()
+    const path = 'layout.0.chapters.0.images'
+    expect(snapshot.fields[path]).toMatchObject({
+      type: 'upload-list',
+      value: ['old'],
+      images: [{ id: 'old', url: '/old.jpg' }],
+      maxRows: 2,
+    })
+    expect(snapshot.fields['layout.0.chapters.1.images']).toMatchObject({
+      type: 'upload-list',
+      value: [],
+    })
+    expect(snapshot.fields['layout.0.chapters.0.attachments']).toBeUndefined()
+    const save = (value: unknown) =>
+      call({
+        action: 'save',
+        revision: snapshot.revision,
+        orders: [{ path: 'layout.0.chapters', ids: ['chapter-b', 'chapter-a'] }],
+        changes: [{ path, value }],
+      })
+    for (const invalid of ['new', ['new', 'old', 'other'], ['old', 'old'], ['old', 'missing']]) {
+      expect((await save(invalid)).status).toBe(400)
+    }
+    expect(payload.update).not.toHaveBeenCalled()
+    payload.find.mockResolvedValueOnce({ docs: [first, second] })
+    expect((await save(['new', 'old'])).status).toBe(200)
+    expect(payload.update.mock.calls[0][0].data.layout[0].chapters).toEqual([
+      { id: 'chapter-b' },
+      { id: 'chapter-a', images: ['new', 'old'] },
+    ])
+  })
+
   it('prepares editable new blocks without writing, then saves their edits at reordered positions', async () => {
     const { call, payload } = fixture()
     const id = '0123456789abcdef01234567'

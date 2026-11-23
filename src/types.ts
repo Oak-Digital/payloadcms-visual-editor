@@ -4,6 +4,16 @@
 // Shared Types
 // =============================================================================
 
+export type MediaChoice = {
+  id: string | number
+  url: string
+  thumbnailURL?: string
+  filename?: string
+  focalX?: number
+  focalY?: number
+  alt?: string
+}
+
 export type AnnotationTicketRequest = {
   screenshot?: boolean
   createdAt: number

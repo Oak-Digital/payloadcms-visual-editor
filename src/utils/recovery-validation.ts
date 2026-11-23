@@ -4,6 +4,8 @@ type RecordValue = Record<string, any>
 const record = (value: unknown): value is RecordValue =>
   !!value && typeof value === 'object' && !Array.isArray(value)
 const text = (value: unknown): value is string => typeof value === 'string'
+const mediaId = (value: unknown): boolean => text(value) || Number.isSafeInteger(value)
+const mediaChoice = (value: unknown): boolean => record(value) && mediaId(value.id)
 const dictionary = (value: unknown, valid: (item: any) => boolean): boolean =>
   record(value) && Object.entries(value).every(([key, item]) => safePath(key) && valid(item))
 const list = (value: unknown, valid: (item: any) => boolean): boolean =>
@@ -24,6 +26,8 @@ const field = (value: unknown): boolean => {
   if (!record(value)) return false
   if (value.type === 'relationship')
     return text(value.collection) && safePath(value.layoutPath) && list(value.choices, row)
+  if (value.type === 'upload-list')
+    return list(value.value, mediaId) && list(value.images, mediaChoice)
   if (
     ['text', 'textarea', 'upload', 'richText', 'checkbox', 'number', 'email', 'list'].includes(
       value.type,
@@ -63,10 +67,7 @@ export function validPageRecovery(value: unknown): boolean {
     dictionary(value.additions, (rows) =>
       list(rows, (r) => record(r) && text(r.id) && text(r.blockType)),
     ) &&
-    dictionary(
-      value.media,
-      (media) => record(media) && (text(media.id) || typeof media.id === 'number'),
-    ) &&
+    dictionary(value.media, (media) => mediaChoice(media) || list(media, mediaChoice)) &&
     Object.keys(value.changes).every((path) => Object.hasOwn(snapshot.fields, path)) &&
     Object.keys(value.orders).every((path) => Object.hasOwn(snapshot.orders, path))
   )

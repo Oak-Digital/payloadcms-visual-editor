@@ -4,6 +4,8 @@
 
 In the workspace's **Edit content** mode, select a marked image on the canvas or its field in the sidebar. Search filenames, browse pages, select a thumbnail and choose **Use image**. The replacement remains pending alongside text, rich-text and block edits, with shared undo/redo and recovery. **Save draft** persists it; **Review & publish** opens review before publication. Existing media files are never overwritten.
 
+For an image list, open its field in the block sidebar and choose **Add image**. Use the arrows to change the order or remove a photo from the list. These edits use the same draft and undo controls.
+
 The standalone toolbar's older inline mode keeps replacements as local edit annotations. There, **Save** stores a draft and **Publish** publishes through Payload validation/hooks; clearing the edit restores the original preview. Feedback comments never become CMS mutations. This legacy text/image path does not have the workspace arrange flow's revision/transaction checks.
 
 ## Native upload
@@ -21,11 +23,12 @@ The workspace and toolbar accept `apiRoute` and `adminRoute` for non-default Pay
 ## Supported fields and restrictions
 
 - Single-collection, single-value upload fields inside groups, named/unnamed tabs, arrays and blocks.
+- Single-collection upload lists with `hasMany: true` and `custom: { visualEditorImages: true }` in the workspace sidebar. The field's `minRows` and `maxRows` control list length.
 - String and numeric media IDs; populated media source maps preserve the upload field's ownership.
 - Image-only choices, collection MIME restrictions, static and dynamic `filterOptions`, collection read/update access, ancestor/field read/update access, and required-field checks before saving or publishing.
 - Responsive `srcset`/`sizes` and focal positions are restored when a pending preview is cleared. Source assets, other field usages and other locales are preserved.
 
-Many-value and polymorphic uploads, rich-text embedded images, CSS backgrounds, unmarked images, virtual/read-only fields and structural changes are not supported by this image picker. Mark additional renderers explicitly; do not guess paths for referenced documents. This feature does not add image generation or image manipulation.
+Polymorphic uploads, rich-text embedded images, CSS backgrounds, unmarked canvas images and virtual/read-only fields are outside the picker’s scope. Mark additional canvas renderers explicitly and bind them to their owning documents.
 
 ## Verification
 

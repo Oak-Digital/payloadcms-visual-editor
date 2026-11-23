@@ -1,4 +1,5 @@
 import type { Field, PayloadRequest, UploadField, Where } from 'payload'
+import type { MediaChoice } from '../types.js'
 
 type Data = Record<string, any>
 export type UploadTarget = {
@@ -8,7 +9,28 @@ export type UploadTarget = {
   ancestors: { field: Field; siblingData: Data }[]
 }
 
-/** Resolve only concrete, single upload fields. Never infer ownership from a media URL. */
+export function isImageList(field: Field): field is UploadField & { relationTo: string } {
+  return (
+    field.type === 'upload' &&
+    field.hasMany === true &&
+    typeof field.relationTo === 'string' &&
+    field.custom?.visualEditorImages === true
+  )
+}
+
+export function mediaChoice(doc: Data & { id: MediaChoice['id'] }): MediaChoice {
+  return {
+    id: doc.id,
+    url: doc.url,
+    thumbnailURL: doc.thumbnailURL || doc.sizes?.thumbnail?.url || doc.url,
+    filename: doc.filename,
+    alt: typeof doc.alt === 'string' ? doc.alt : '',
+    focalX: doc.focalX,
+    focalY: doc.focalY,
+  }
+}
+
+/** Resolve uploads from concrete schema paths, including opted-in image lists. */
 export function uploadTargets(
   fields: Field[],
   data: Data,
@@ -35,7 +57,10 @@ export function uploadTargets(
       continue
     const path = 'name' in field ? `${prefix}${field.name}` : prefix.slice(0, -1)
     const parents = [...ancestors, { field, siblingData: data }]
-    if (field.type === 'upload' && !field.hasMany && typeof field.relationTo === 'string') {
+    if (
+      isImageList(field) ||
+      (field.type === 'upload' && !field.hasMany && typeof field.relationTo === 'string')
+    ) {
       result.set(path, { field, siblingData: data, ancestors: parents, blockData })
     } else if (field.type === 'group') {
       const source = 'name' in field ? data[field.name] : data
@@ -129,33 +154,50 @@ export async function validateMedia(
   id: number | string,
 ) {
   await assertUploadAccess(target, req, data, id)
-  if (value === null) {
-    if (target.field.required) throw new Error('Image is required')
+  const { field } = target
+  const { hasMany, maxRows, minRows, required } = field
+  if (hasMany) {
+    if (
+      !Array.isArray(value) ||
+      value.length < (minRows ?? (required ? 1 : 0)) ||
+      (maxRows !== undefined && value.length > maxRows)
+    )
+      throw new Error('Invalid number of images')
+  } else if (value === null) {
+    if (required) throw new Error('Image is required')
     return
   }
-  if ((typeof value !== 'string' || !value) && typeof value !== 'number')
+  const ids = hasMany ? (value as unknown[]) : [value]
+  if (
+    ids.some((id) => (typeof id !== 'string' || !id) && !Number.isSafeInteger(id)) ||
+    new Set(ids.map(String)).size !== ids.length
+  )
     throw new Error('Invalid media ID')
+  if (!ids.length) return
+
   const where = await mediaWhere(target, req, data, id)
   const result = await req.payload.find({
-    collection: target.field.relationTo as string,
-    where: { and: [where, { id: { equals: value } }] },
-    limit: 1,
+    collection: field.relationTo as string,
+    where: { and: [where, { id: hasMany ? { in: ids } : { equals: value } }] },
+    limit: ids.length,
     depth: 0,
     overrideAccess: false,
     req,
   })
-  const media = result.docs[0]
-  const config = req.payload.config.collections.find((c) => c.slug === target.field.relationTo)!
+  const config = req.payload.config.collections.find((c) => c.slug === field.relationTo)!
   const restrictions = config.upload ? config.upload.mimeTypes : undefined
   if (
-    !media ||
-    !media.mimeType?.startsWith('image/') ||
-    (restrictions?.length &&
-      !restrictions.some((mime) =>
-        mime.endsWith('/*')
-          ? media.mimeType.startsWith(mime.slice(0, -1))
-          : media.mimeType === mime,
-      ))
+    result.docs.length !== ids.length ||
+    result.docs.some(
+      (media) =>
+        !media.mimeType?.startsWith('image/') ||
+        (restrictions?.length &&
+          !restrictions.some((mime) =>
+            mime.endsWith('/*')
+              ? media.mimeType.startsWith(mime.slice(0, -1))
+              : media.mimeType === mime,
+          )),
+    )
   )
     throw new Error('Image is inaccessible or does not match field restrictions')
 }
