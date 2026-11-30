@@ -2,7 +2,7 @@
 
 ## Scope and references
 
-- This package is `@oak-digital/payload-visual-editor`, Oak's development fork of the upstream Payload visual editor. Keep it reusable across Payload hosts; REC-specific schemas, routes, publication policies and storefront rendering belong in the host application.
+- This package is `@oak-digital/payload-visual-editor`, Oak's development fork of the upstream Payload visual editor. Host schemas, routes, publication policies, and storefront rendering belong in the host application.
 - Start with [README.md](README.md), then use [README.integration.md](README.integration.md) for host integration, [README.editing.md](README.editing.md) for editing flows and [CONTRIBUTING.md](CONTRIBUTING.md) for development and verification. Consult [README.rich-text.md](README.rich-text.md) and [README.images.md](README.images.md) when changing those features; verify older examples against the current code.
 - Use the [Payload CMS skill](.agents/skills/payload/SKILL.md) and its [reference docs](.agents/skills/payload/reference/) for Payload API, schema, access-control and plugin changes.
 - Preserve upstream attribution in `README.upstream.md`. Update the relevant integration documentation when changing public exports, configuration, DOM attributes or preview events.
@@ -15,7 +15,7 @@
 - `src/endpoints/` owns authenticated reads and mutations. `src/utils/` owns schema traversal, source mapping, revisions, recovery and edit operations; keep these rules out of UI-only code.
 - Keep server, `/client`, `/utilities` and `/preview` entry points separate. The lightweight `/preview` hook must not pull editor controls into public storefront bundles. Check `package.json` exports when changing the package API.
 - Follow the package's `.prettierrc.json` and nearby TypeScript/SCSS conventions. Storefront Tailwind guidance does not require converting the plugin's editor styles.
-- `dev/` is the retained upstream demo with separate dependencies. REC's `frontend/apps/web/` is the verified integration target; do not assume demo scripts exercise the current host integration.
+- `dev/` is the retained upstream demo with separate dependencies. Use a consuming Payload application to verify host integrations.
 
 ## Editing and persistence
 
@@ -47,17 +47,15 @@
 
 ## Development and verification
 
-- In REC, use the host's `frontend/` Nix environment and pnpm scripts guidance. The host development command builds this package and starts its source watcher. Restart the host dev server after server plugin configuration or endpoint changes.
-- In REC, select the applicable profiles with `pnpm verify:visual-editor <profiles>` from `frontend/`; use `--plan` to review the checks and `--integration` to execute the affected host runners. Follow `frontend/scripts/README.visual-editor-verification.md` in the host repository. Combine profiles when behavior crosses boundaries.
+- Restart the host development server after changing server plugin configuration or endpoints.
 - Plugin behavior changes require unit tests and a build; styles/assets only require a build plus relevant visual verification. The build already checks TypeScript while emitting declarations, so do not also run a separate plugin typecheck. Standalone clones use `pnpm test:unit` and `pnpm build`; tooling changes also use `pnpm test:watch`. Tests live beside the source as `src/**/*.test.ts` and use `vitest.unit.config.ts`.
 - Reuse successful unchanged Turbo checks. Integrations are never cached; report unrun integration/manual checks rather than treating a static-only run as full verification.
 - Add or update focused regression tests for changed editing, access, revision or persistence behavior. Cover affected failure paths as well as successful saves; avoid tests that merely mirror implementation details.
-- For integration changes, also verify the affected REC runner under `frontend/apps/web/src/lib/visual-editor/` and the relevant host checks. Inspect runners before execution; they may create disposable content and require a running local server and transaction-capable database.
+- For integration changes, run the affected host checks. Inspect runners before execution; they may create disposable content and require a running local server and transaction-capable database.
 - For visible changes, exercise the editor at desktop window sizes and check both desktop and mobile website preview widths. Verify keyboard navigation, pending edits across drawer transitions, undo/redo, save/publish and refresh behavior as relevant. Confirm public pages remain free of editor controls and editing attributes.
 - For documentation-only changes, check the diff and referenced paths; an application build is unnecessary. Report verification blocked by unavailable services or dependencies.
 
-## Submodule workflow
+## Package workflow
 
-- In REC, this directory is a separate Git repository on `main`. Check both repositories' status and preserve unrelated changes.
-- Commit plugin changes here first, then commit the updated submodule pointer and any related host changes in REC. Use REC's commit-message standards when working in that host.
-- When publishing the work, push the plugin commit before the parent commit so the submodule reference is fetchable. Do not change upstream remotes or publish the package as part of routine implementation.
+- Commit plugin changes in this repository. Host apps update their pinned package version after a release.
+- Preserve upstream remotes and attribution. Publish the package when requested.

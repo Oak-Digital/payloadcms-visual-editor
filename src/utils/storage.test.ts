@@ -9,7 +9,7 @@ it('retains ticket requests and links beyond ordinary note retention', () => {
     { id: 'ordinary', timestamp },
     { id: 'archived', timestamp, archivedAt: new Date().toISOString() },
     { id: 'failed', timestamp, ticketRequest: { id: 'request' }, ticketError: 'Offline' },
-    { id: 'sent', timestamp, ticketRequest: { id: 'request2' }, ticket: { identifier: 'REC-1' } },
+    { id: 'sent', timestamp, ticketRequest: { id: 'request2' }, ticket: { identifier: 'DEMO-1' } },
   ]
   saveAnnotations('/en/page', notes)
   expect(loadAnnotations('/en/page')).toEqual(notes.slice(1))

@@ -16,7 +16,7 @@ The plugin registers an authenticated admin view at `<admin route>/visual-rich-t
 
 `buildSourceMap` represents rich-text fields with `{ type: 'richText' }`. Spread `createEditableAttrs(sourceMap, owner)('layout.0.richText')` on the container rendering exactly that field. The attributes include `data-payload-type="richText"`. The workspace and toolbar accept `adminRoute` and `apiRoute` for hosts using custom routes. Mount editor controls only in authenticated draft previews.
 
-The editor resolves instance paths into Payload schema paths, including nested arrays, groups, blocks and unnamed tabs/rows. It uses `RenderLexical`, so REC-specific features remain in REC. Supported nodes are the nodes configured on the target field, not a separate plugin feature list. The test suite exercises formatted text, styles, headings, links, lists and a host-defined embedded node. REC's Paragraph block is the representative integration; its configured features determine the controls shown.
+The editor resolves instance paths into Payload schema paths, including nested arrays, groups, blocks and unnamed tabs/rows. Payload’s `RenderLexical` uses the host’s configured nodes and features for the target field. The test suite exercises formatted text, styles, headings, links, lists and a host-defined embedded node.
 
 ## Data safety
 
@@ -30,7 +30,7 @@ The editor resolves instance paths into Payload schema paths, including nested a
 
 ## Limits
 
-Requires native drafts, existing saved versions and a transaction-capable adapter. MongoDB must run as a replica set. Concurrency is integration-tested against REC's MongoDB adapter; other adapters need equivalent integration verification before deployment. Payload's `RenderLexical` API is experimental, and this fork pins Payload 3.79.0.
+Requires native drafts, existing saved versions and a transaction-capable adapter. MongoDB must run as a replica set. Verify concurrent saves against the host’s database adapter before deployment. Payload's `RenderLexical` API is experimental, and this fork pins Payload 3.79.0.
 
 Canvas selection requires a marked rich-text field on an enabled collection. Schema-driven block forms also expose empty rich-text fields. Referenced documents and reusable layouts can be edited when enabled and bound to their actual owning collection/document; they must not inherit the parent page's paths. The separate shared-content editor for globals/collection roots does not provide rich-text controls. `blockReferences` schemas are not supported by this integration.
 
@@ -40,11 +40,4 @@ Supported edits run through the canvas overlay, sidebar or standalone modal, not
 
 For a standalone clone, run `pnpm test:unit` and `pnpm build`. The build already checks TypeScript.
 
-From REC's `frontend/` Nix shell, inspect the affected runner and use the host verification workflow:
-
-```sh
-pnpm verify:visual-editor editing --runner rich-text --plan
-pnpm verify:visual-editor editing --runner rich-text --integration
-```
-
-Add `persistence` or `host` profiles and affected runners when changing those boundaries. The runner lives at `frontend/apps/web/src/lib/visual-editor/rich-text.integration.ts` in REC. It needs the local database and dev server and creates disposable content. Check the desktop editor with desktop and mobile website preview widths, configured formatting/link/embed controls, pending edits across field navigation, undo/redo, draft isolation and publication. Failure coverage includes denied access, stale revisions, unsupported nodes and transaction rollback. See [development and verification](CONTRIBUTING.md).
+In a running Payload host, use disposable records to check configured formatting, links and embeds, edits retained across field navigation, undo/redo, draft isolation, and publication. Check both website preview widths in the desktop editor. Cover denied access, stale revisions, unsupported nodes, and transaction rollback. See [development and verification](CONTRIBUTING.md).

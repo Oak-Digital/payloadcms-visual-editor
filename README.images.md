@@ -16,7 +16,7 @@ The standalone toolbar's older inline mode keeps replacements as local edit anno
 
 Use `createEditableAttrs(document._sourceMap, owner)('layout.0.image')` on the exact `img` element, forwarding the returned attributes through custom image components. Alternatively, bind the document with `bindSourceMap` and spread `editableValue(image)` or `editableField(block, 'image')`. Source maps contain upload descriptors as well as text values. Resolve paths from the owning document, never from image URLs or media IDs: the same media can be used in multiple fields.
 
-For responsive `picture` elements, mark each `source` with its own upload field path and mark the fallback `img` separately. Clicking the image selects the matching media-query source. A host overlay can carry the desktop attributes plus `data-payload-mobile-path` for a mobile field at the 767px breakpoint; this is used by REC's cinematic hero. Prefer marking actual images where possible.
+For responsive `picture` elements, mark each `source` with its own upload field path and mark the fallback `img` separately. Clicking the image selects the matching media-query source. A host overlay can carry the desktop attributes plus `data-payload-mobile-path` for a mobile field at the 767px breakpoint. Prefer marking actual images where possible.
 
 The workspace and toolbar accept `apiRoute` and `adminRoute` for non-default Payload routes. Mount editor controls only in authenticated previews; provide the document collection, ID and configured locale. The media endpoint resolves the upload collection from the server schema and uses the authenticated request for every query.
 
@@ -34,11 +34,4 @@ Polymorphic uploads, rich-text embedded images, CSS backgrounds, unmarked canvas
 
 Run `pnpm test:unit` and `pnpm build` in a standalone clone; a separate typecheck is unnecessary after the build.
 
-From REC's `frontend/` Nix shell:
-
-```sh
-pnpm verify:visual-editor editing --runner media --plan
-pnpm verify:visual-editor editing --runner media --integration
-```
-
-Add profiles/runners for other affected boundaries. Inspect REC's `frontend/apps/web/src/lib/visual-editor/media.integration.ts` before execution; it requires the local database and running storefront and creates disposable user/page/media records. Check picker access, keyboard selection, native upload UI, pending previews, draft/public isolation and publishing in a desktop editor at both website preview widths. See [development and verification](CONTRIBUTING.md).
+In a running Payload host, use disposable page, user, and media records to verify picker access, keyboard selection, native uploads, pending previews, draft isolation, and publishing. Check both website preview widths in the desktop editor. See [development and verification](CONTRIBUTING.md).

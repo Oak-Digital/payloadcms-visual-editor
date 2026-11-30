@@ -2,7 +2,7 @@
 
 [Back to README](README.md) · [Editor guide](README.editing.md)
 
-The host owns authentication, preview routes, real block rendering, cache bypass and publication policy. The plugin supplies editing controls and access-checked endpoints. REC Watches is the integration reference; its schemas and routes are not plugin requirements.
+The host owns authentication, preview routes, real block rendering, cache bypass and publication policy. The plugin supplies editing controls and access-checked endpoints.
 
 ## Configure the server
 
@@ -199,7 +199,7 @@ The workspace reads Payload field schemas for text, textarea, email, numbers, ch
 
 Shared edits have their own persistent footer and undo/redo history. Save draft saves dirty shared documents; Review & publish reviews and publishes the full drafts of the listed shared documents. Page edits remain separate. Saves are transactional per document; if a later document fails, earlier successful saves remain saved and remaining edits stay available. Revision checks reject stale edits. A database with transaction support is required. Sources without drafts expose publication only.
 
-Host renderers subscribe with `useSharedContentPreview` from `@oak-digital/payload-visual-editor/preview`. It returns an array of the latest `{ target, document, focusPath }` entries received from the same-origin parent workspace, one per target. Documents include accessible populated relationships; the host chooses how to render them and reveal the selected region. No REC schema or storefront styling is built into the plugin. The standalone preview export avoids pulling editor controls into public storefront bundles. Shared-content persistence uses `<api route>/payload-visual-editor/shared-content` with Payload access checks, validation and hooks.
+Host renderers subscribe with `useSharedContentPreview` from `@oak-digital/payload-visual-editor/preview`. It returns an array of the latest `{ target, document, focusPath }` entries received from the same-origin parent workspace, one per target. Documents include accessible populated relationships; the host chooses how to render them and reveal the selected region. Host schemas and storefront styles stay in the host application. The standalone preview export avoids pulling editor controls into public storefront bundles. Shared-content persistence uses `<api route>/payload-visual-editor/shared-content` with Payload access checks, validation and hooks.
 
 Draft loaders in each host must bypass public caches only for authenticated preview sessions. Collections that previously saved immediately need their existing development content initialized with the intended publication status when enabling drafts. No legacy schema fallback is provided.
 

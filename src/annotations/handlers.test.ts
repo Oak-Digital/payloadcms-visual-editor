@@ -66,14 +66,14 @@ describe('annotation ticket submission', () => {
     vi.stubGlobal('fetch', mocks.fetch)
     mocks.auth.mockResolvedValue({ user: { id: 'editor', collection: 'users' } })
     mocks.findByID.mockResolvedValue({ id: 'page' })
-    mocks.fetch.mockImplementation(async () => Response.json({ data: { identifier: 'REC-123' } }))
+    mocks.fetch.mockImplementation(async () => Response.json({ data: { identifier: 'DEMO-123' } }))
   })
   it('creates a Bug in the configured project and returns its link', async () => {
     const response = await POST(request())
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({
-      identifier: 'REC-123',
-      url: 'https://os.oak.dk/task/REC-123',
+      identifier: 'DEMO-123',
+      url: 'https://os.oak.dk/task/DEMO-123',
     })
     expect(mocks.findByID).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -173,13 +173,13 @@ describe('annotation ticket submission', () => {
     mocks.integration.mockResolvedValueOnce(null)
     expect((await POST(request())).status).toBe(503)
   })
-  const deletionRequest = () => request({ ...input, identifier: 'REC-123' })
+  const deletionRequest = () => request({ ...input, identifier: 'DEMO-123' })
   const ticketResponse = (overrides = {}) =>
     Response.json(
       {
         data: {
           id: 'task-id',
-          identifier: 'REC-123',
+          identifier: 'DEMO-123',
           project: { id: 'project' },
           description: `Note\nDocument: pages/page (en)\nAnnotation: ${input.id}`,
           ...overrides,
@@ -204,7 +204,7 @@ describe('annotation ticket submission', () => {
     for (const mismatch of [
       { project: { id: 'other' } },
       { description: 'unrelated' },
-      { identifier: 'REC-456' },
+      { identifier: 'DEMO-456' },
     ]) {
       mocks.fetch.mockResolvedValueOnce(ticketResponse(mismatch))
       expect((await DELETE(deletionRequest())).status).toBe(403)
@@ -244,13 +244,13 @@ describe('annotation ticket submission', () => {
   }
   it('uploads after creation and returns the ticket when upload is not confirmed', async () => {
     mocks.fetch
-      .mockResolvedValueOnce(Response.json({ data: { id: 'task-id', identifier: 'REC-123' } }))
+      .mockResolvedValueOnce(Response.json({ data: { id: 'task-id', identifier: 'DEMO-123' } }))
       .mockRejectedValueOnce(new Error('timeout'))
     const response = await POST(imageRequest())
     const ticket = await response.json()
     expect(response.status).toBe(200)
     expect(ticket).toMatchObject({
-      identifier: 'REC-123',
+      identifier: 'DEMO-123',
       screenshotError: expect.stringContaining('Retry'),
     })
     const firstUpload = mocks.fetch.mock.calls[1]
@@ -272,17 +272,17 @@ describe('annotation ticket submission', () => {
   })
   it('checks project and annotation ownership before retrying an upload', async () => {
     mocks.fetch.mockResolvedValueOnce(ticketResponse({ project: { id: 'other' } }))
-    expect((await POST(imageRequest({ identifier: 'REC-123' }))).status).toBe(403)
+    expect((await POST(imageRequest({ identifier: 'DEMO-123' }))).status).toBe(403)
     expect(mocks.fetch).toHaveBeenCalledOnce()
   })
   it('does not recreate deleted tickets or upload expired retries', async () => {
     mocks.fetch.mockResolvedValueOnce(new Response(null, { status: 404 }))
-    expect((await POST(imageRequest({ identifier: 'REC-123' }))).status).toBe(404)
+    expect((await POST(imageRequest({ identifier: 'DEMO-123' }))).status).toBe(404)
     mocks.fetch.mockResolvedValueOnce(ticketResponse())
     expect(
       await (
         await POST(
-          imageRequest({ identifier: 'REC-123', createdAt: Date.now() - 24 * 60 * 60 * 1000 }),
+          imageRequest({ identifier: 'DEMO-123', createdAt: Date.now() - 24 * 60 * 60 * 1000 }),
         )
       ).json(),
     ).toMatchObject({ screenshotError: expect.stringContaining('expired') })
@@ -348,7 +348,7 @@ describe('annotation ticket submission', () => {
     ).toHaveProperty('status', 403)
     expect(mocks.options).not.toHaveBeenCalled()
   })
-  it('uses a different host collection and admin collection without REC assumptions', async () => {
+  it('uses a different host collection and admin collection without relying on a fixed collection', async () => {
     const req = await payloadRequest(
       request({ ...input, document: { ...input.document, collection: 'articles' } }),
     )

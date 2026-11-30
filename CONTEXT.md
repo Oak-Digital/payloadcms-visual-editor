@@ -4,7 +4,7 @@
 
 ## Scope
 
-`@oak-digital/payload-visual-editor` is Oak's private development fork of the upstream Payload visual editor. It provides an authenticated desktop workspace for canvas/structured editing, block arrangement, shared content, draft saving, publish review, revisions and feedback. REC Watches is the verified host; its storefront, schemas and publication policy live outside this package.
+`@oak-digital/payload-visual-editor` is Oak's development fork of the upstream Payload visual editor. It provides an authenticated desktop workspace for canvas/structured editing, block arrangement, shared content, draft saving, publish review, revisions and feedback. Storefront rendering, schemas and publication policy belong to the host application.
 
 ## Core terms
 
@@ -57,4 +57,4 @@ Source maps and editor controls belong only in authenticated previews. Same-orig
 
 ## Verification locations
 
-Unit tests are collocated as `src/**/*.test.ts` and selected by [vitest.unit.config.ts](vitest.unit.config.ts). Watcher tests are in [scripts/watch.test.mjs](scripts/watch.test.mjs). REC's feature integration runners live in its `frontend/apps/web/src/lib/visual-editor/`; there are no root `tests/integration/` or `tests/e2e/` suites. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for checks appropriate to each change.
+Unit tests are collocated as `src/**/*.test.ts` and selected by [vitest.unit.config.ts](vitest.unit.config.ts). Watcher tests are in [scripts/watch.test.mjs](scripts/watch.test.mjs). Run browser and database integration checks in a Payload host. Follow [CONTRIBUTING.md](CONTRIBUTING.md) for checks appropriate to each change.

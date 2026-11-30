@@ -23,8 +23,8 @@ it('reuses original bytes and ticket identity after partial failure, including a
   const blob = new Blob(['original image'], { type: 'image/jpeg' })
   store.mockResolvedValue(blob)
   const ticket = {
-    identifier: 'REC-123',
-    url: 'https://os.oak.dk/task/REC-123',
+    identifier: 'DEMO-123',
+    url: 'https://os.oak.dk/task/DEMO-123',
     screenshotError: 'Retry screenshot',
   }
   const fetch = vi
@@ -38,7 +38,7 @@ it('reuses original bytes and ticket identity after partial failure, including a
   expect(partial.screenshotError).toBeTruthy()
   await annotationTicketClient('/api').submit(annotation, partial)
   const body = fetch.mock.calls[1][1].body as FormData
-  expect(JSON.parse(String(body.get('annotation'))).identifier).toBe('REC-123')
+  expect(JSON.parse(String(body.get('annotation'))).identifier).toBe('DEMO-123')
   expect(await (body.get('screenshot') as File).text()).toBe('original image')
   // Retain bytes until deletion: a crash before saving the successful result must be retryable.
   expect(store.mock.calls).toEqual([['note'], ['note']])
@@ -59,7 +59,7 @@ it('cleans up the screenshot only after confirmed ticket deletion', async () => 
     .mockResolvedValueOnce(new Response(null, { status: 204 }))
   vi.stubGlobal('fetch', fetch)
   const client = annotationTicketClient('/api')
-  const ticket = { identifier: 'REC-123', url: 'https://os.oak.dk/task/REC-123' }
+  const ticket = { identifier: 'DEMO-123', url: 'https://os.oak.dk/task/DEMO-123' }
   await expect(client.delete(annotation, ticket)).rejects.toThrow()
   expect(store).not.toHaveBeenCalled()
   await client.delete(annotation, ticket)
