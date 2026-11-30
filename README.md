@@ -2,7 +2,7 @@
 
 A desktop visual editing workspace for Payload CMS. Edit content in its website preview, arrange blocks, review drafts before publishing, manage shared content and leave visual feedback without losing the page context.
 
-This is Oak Digital's development fork of [omaroubari/payloadcms-visual-editor](https://github.com/omaroubari/payloadcms-visual-editor), based on commit `908f6c994ffffc6f704ad5560a1db8bda6f847dc`. The package is **`@oak-digital/payload-visual-editor`**, currently private and unpublished. REC Watches is the verified integration target; the plugin remains reusable across Payload hosts.
+This is Oak Digital's development fork of [omaroubari/payloadcms-visual-editor](https://github.com/omaroubari/payloadcms-visual-editor), based on commit `908f6c994ffffc6f704ad5560a1db8bda6f847dc`. The package is **`@oak-digital/payload-visual-editor`**. REC Watches is the verified integration target; the plugin remains reusable across Payload hosts.
 
 ## What it does
 
@@ -43,7 +43,13 @@ Use the dependency contract in [package.json](package.json):
 
 Canvas-editable collections need a root `layout` blocks field, native drafts and saved versions. The plugin validates this contract at startup. Unnamed admin tabs may arrange the fields freely. Arrange, rich-text, shared-content and restoration flows require database transaction support. Keep the host's Payload UI, Lexical, Next and React runtime instances aligned.
 
-Consume this fork as a local/workspace package; REC uses `workspace:*`. The upstream npm package and its examples describe a different feature set. The retained `dev/` app is an upstream demo, while root `pnpm dev` runs the package watcher.
+Install the Oak Digital package using a pinned version. REC also supports a local workspace checkout for plugin development.
+
+```sh
+pnpm add --save-exact @oak-digital/payload-visual-editor@0.1.0
+```
+
+The retained `dev/` app is an upstream demo. The root `pnpm dev` command runs the package watcher.
 
 ## Integration overview
 

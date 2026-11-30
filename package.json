@@ -34,7 +34,9 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "!dist/**/*.test.*",
+    "!dist/.watch-build.json"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -86,35 +88,7 @@
     "pnpm": "^9 || ^10"
   },
   "publishConfig": {
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "import": "./dist/index.js",
-        "default": "./dist/index.js"
-      },
-      "./client": {
-        "types": "./dist/exports/client.d.ts",
-        "import": "./dist/exports/client.js",
-        "default": "./dist/exports/client.js"
-      },
-      "./rsc": {
-        "types": "./dist/exports/rsc.d.ts",
-        "import": "./dist/exports/rsc.js",
-        "default": "./dist/exports/rsc.js"
-      },
-      "./utilities": {
-        "types": "./dist/utilities.d.ts",
-        "import": "./dist/utilities.js",
-        "default": "./dist/utilities.js"
-      },
-      "./preview": {
-        "types": "./dist/hooks/use-shared-content-preview.d.ts",
-        "import": "./dist/hooks/use-shared-content-preview.js",
-        "default": "./dist/hooks/use-shared-content-preview.js"
-      }
-    },
-    "main": "./dist/index.js",
-    "types": "./dist/index.d.ts"
+    "registry": "https://registry.npmjs.org/"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
@@ -124,11 +98,9 @@
       "@swc/core"
     ]
   },
-  "registry": "https://registry.npmjs.org/",
-  "private": true,
   "repository": {
     "type": "git",
-    "url": "https://github.com/Oak-Digital/payloadcms-visual-editor.git"
+    "url": "git+https://github.com/Oak-Digital/payloadcms-visual-editor.git"
   },
   "packageManager": "pnpm@10.30.0",
   "dependencies": {
