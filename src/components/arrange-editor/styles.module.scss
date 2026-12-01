@@ -309,6 +309,28 @@
   min-height: 56px;
   padding: 12px;
 }
+.blockSearch {
+  position: relative;
+  display: block;
+  margin-bottom: 12px;
+
+  > span {
+    position: absolute;
+    inset-inline-start: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  > input {
+    margin-top: 0;
+    padding-inline-start: 38px;
+
+    &::placeholder {
+      color: #a9a9ae;
+    }
+  }
+}
 .choiceLabel {
   min-width: 0;
   overflow: hidden;

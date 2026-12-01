@@ -206,12 +206,21 @@ export function ArrangeEditor({
   const reviewSessions = useRef<Record<string, Session>>({})
   const [blockMode, setBlockMode] = useState<'edit' | 'rearrange'>('edit')
   const [adding, setAdding] = useState<Target & { blockType?: string; label?: string }>()
+  const [blockQuery, setBlockQuery] = useState('')
+  const blockSearch = useRef<HTMLInputElement>(null)
   const placedBlock = useRef<{ key: string; path: string; id: string } | undefined>(undefined)
   const [revisionRefresh, setRevisionRefresh] = useState(0)
   const [historical, setHistorical] = useState<PayloadCMSDocument>()
   const revisionRequest = useRef<{ cancel: () => void } | undefined>(undefined)
   const [historyOwnerKey, setHistoryOwnerKey] = useState<string>()
   const [sessions, setSessions] = useState<Record<string, Session>>({})
+  const searchTerm = blockQuery.trim().toLowerCase()
+  const blockChoices =
+    adding && !adding.blockType
+      ? (sessions[adding.key]?.snapshot.blockTypes?.[adding.path] ?? [])
+          .map((block) => ({ slug: block.slug, label: humanize(block.label) }))
+          .filter((block) => block.label.toLowerCase().includes(searchTerm))
+      : []
   const [recoveries, setRecoveries] = useState<
     Record<string, { record: RecoveryRecord<Session>; conflict: boolean }>
   >({})
@@ -412,6 +421,7 @@ export function ArrangeEditor({
           .find((element) => element.dataset.fieldPath === path)
           ?.querySelector<HTMLElement>('input, textarea, select')
       if (control) control.focus({ preventScroll: true })
+      else if (blockSearch.current) blockSearch.current.focus()
       else heading.current?.focus({ preventScroll: true })
     }
   }, [viewKey, active, tab, inlineFields, target?.path, richTextAnchor])
@@ -2916,28 +2926,38 @@ export function ArrangeEditor({
                       )}
                       {adding && !adding.blockType && sessions[adding.key] && (
                         <section aria-label="Add block">
-                          {(sessions[adding.key].snapshot.blockTypes?.[adding.path] ?? []).map(
-                            (block) => (
-                              <button
-                                aria-label={`Add ${humanize(block.label)}`}
-                                className={`${styles.fieldLink} ${styles.blockChoice}`}
-                                disabled={busy || needsSync}
-                                key={block.slug}
-                                onClick={() =>
-                                  setAdding({
-                                    ...adding,
-                                    blockType: block.slug,
-                                    label: humanize(block.label),
-                                  })
-                                }
-                                title={humanize(block.label)}
-                                type="button"
-                              >
-                                <span className={styles.choiceLabel}>{humanize(block.label)}</span>
-                                <span aria-hidden="true">›</span>
-                              </button>
-                            ),
-                          )}
+                          <label className={styles.blockSearch}>
+                            <EditorIcon name="contentSearch" />
+                            <input
+                              aria-label="Search blocks"
+                              onChange={(event) => setBlockQuery(event.target.value)}
+                              placeholder="Search blocks…"
+                              ref={blockSearch}
+                              type="search"
+                              value={blockQuery}
+                            />
+                          </label>
+                          {blockChoices.map((block) => (
+                            <button
+                              aria-label={`Add ${block.label}`}
+                              className={`${styles.fieldLink} ${styles.blockChoice}`}
+                              disabled={busy || needsSync}
+                              key={block.slug}
+                              onClick={() =>
+                                setAdding({ ...adding, blockType: block.slug, label: block.label })
+                              }
+                              title={block.label}
+                              type="button"
+                            >
+                              <span className={styles.choiceLabel}>{block.label}</span>
+                              <span aria-hidden="true">›</span>
+                            </button>
+                          ))}
+                          <div role="status">
+                            {!blockChoices.length && (
+                              <p>{searchTerm ? 'No matching blocks.' : 'No blocks available.'}</p>
+                            )}
+                          </div>
                         </section>
                       )}
                       {!inlineFields && selectedContent}
@@ -3328,7 +3348,10 @@ export function ArrangeEditor({
                                           <button
                                             className={styles.addBlock}
                                             disabled={busy || needsSync || list.full}
-                                            onClick={() => setAdding({ key, path })}
+                                            onClick={() => {
+                                              setBlockQuery('')
+                                              setAdding({ key, path })
+                                            }}
                                             type="button"
                                           >
                                             <span

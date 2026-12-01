@@ -72,7 +72,14 @@ async function mount(ids = ['a', 'b'], max = 4) {
         })),
         secondary: [{ id: 'other', label: 'Other list', blockType: 'section' }],
       },
-      blockTypes: { layout: [{ slug: 'section', label: 'Section' }] },
+      blockTypes: {
+        layout: [
+          { slug: 'section', label: 'Section' },
+          { slug: 'image-story', label: 'Image story' },
+          { slug: 'image-gallery', label: 'Image gallery' },
+        ],
+        secondary: [{ slug: 'secondary-text', label: 'Secondary text' }],
+      },
       blockLimits: { layout: { min: 0, max } },
     })
   })
@@ -120,6 +127,52 @@ function canvasOrder() {
     .sort((a, b) => Number((a as HTMLElement).style.order) - Number((b as HTMLElement).style.order))
     .map((element) => (element as HTMLElement).dataset.payloadBlockId)
 }
+
+it('filters the current list by block label and keeps the query when returning from placement', async () => {
+  await mount()
+  await click('Add block to Main content')
+  const search = panel.querySelector<HTMLInputElement>('[aria-label="Search blocks"]')!
+  const choices = () =>
+    [...panel.querySelectorAll('[aria-label="Add block"] button')].map((choice) =>
+      choice.getAttribute('aria-label'),
+    )
+  const enterSearch = async (value: string) => {
+    const input = panel.querySelector<HTMLInputElement>('[aria-label="Search blocks"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    })
+  }
+  expect(panel.ownerDocument.activeElement).toBe(search)
+  expect(choices()).toEqual(['Add Section', 'Add Image story', 'Add Image gallery'])
+  await enterSearch('  IMAGE ')
+  expect(choices()).toEqual(['Add Image story', 'Add Image gallery'])
+  await enterSearch('secondary')
+  expect(choices()).toEqual([])
+  expect(panel.querySelector('[aria-label="Add block"] [role="status"]')?.textContent).toBe(
+    'No matching blocks.',
+  )
+  await enterSearch('section')
+  await click('Add Section')
+  expect(placements()).toHaveLength(3)
+  await click('Back')
+  expect(panel.querySelector<HTMLInputElement>('[aria-label="Search blocks"]')?.value).toBe(
+    'section',
+  )
+  expect(choices()).toEqual(['Add Section'])
+  await enterSearch('')
+  expect(choices()).toHaveLength(3)
+  await enterSearch('image')
+  await act(async () => {
+    panel.ownerDocument.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+    )
+  })
+  await click('Add block to Main content')
+  expect(panel.querySelector<HTMLInputElement>('[aria-label="Search blocks"]')?.value).toBe('')
+  expect(choices()).toHaveLength(3)
+  expect(requests).toHaveLength(1)
+})
 
 it.each([0, 1, 2])(
   'places a block at position %i in one undoable change and opens its controls',
