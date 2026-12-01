@@ -420,6 +420,12 @@
   height: 36px;
   padding: 0;
 }
+.headerActions > button.workspaceShortcut {
+  width: auto;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
 
 .blockLabel {
   min-width: 0;

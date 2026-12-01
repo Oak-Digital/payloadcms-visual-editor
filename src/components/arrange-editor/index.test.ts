@@ -662,6 +662,8 @@ it('shows compact schema groups and navigates nested items without mixing blocks
   for (const section of document.querySelectorAll('section')) section.scrollIntoView = vi.fn()
   const root = createRoot(document.getElementById('editor')!)
   const panel = document.getElementById('panel')!
+  const home = vi.fn()
+  const menuShortcut = () => panel.querySelector('[title="Back to Workspace"]')
   const snapshot = {
     revision: 'revision',
     fields: {
@@ -761,10 +763,13 @@ it('shows compact schema groups and navigates nested items without mixing blocks
           documentInfo: { id: 'page', collection: 'pages', hasDrafts: true },
           panelContainer: panel,
           onClose: vi.fn(),
+          onHome: home,
         }),
       ),
     )
+    expect(menuShortcut()).toBeNull()
     await click('Edit DNA introduction')
+    expect(menuShortcut()).toBeNull()
     expect(panel.querySelector('[aria-label="Statement"]')).toBeTruthy()
     expect(panel.querySelector('[aria-label="Press"]')).toBeTruthy()
     expect(input('Heading').value).toBe('Intro')
@@ -785,6 +790,7 @@ it('shows compact schema groups and navigates nested items without mixing blocks
       panel.querySelector<HTMLButtonElement>('[data-layout-path="layout.1.stages"]')!.click(),
     )
     expect(panel.textContent).toContain('Design')
+    expect(menuShortcut()).toBeTruthy()
     await act(async () =>
       panel.querySelector<HTMLButtonElement>('[data-layout-path="layout.1.stages.0"]')!.click(),
     )
@@ -809,9 +815,18 @@ it('shows compact schema groups and navigates nested items without mixing blocks
     await click('Back')
     await click('Back')
     expect(input('Heading').value).toBe('New design')
-    await click('Back')
-    await click('Back')
-    await click('Back')
+    await click('Workspace')
+    expect(home).toHaveBeenCalledOnce()
+    expect(menuShortcut()).toBeNull()
+    await click('Edit DNA process')
+    await act(async () =>
+      panel.querySelector<HTMLButtonElement>('[data-layout-path="layout.1.stages"]')!.click(),
+    )
+    await act(async () =>
+      panel.querySelector<HTMLButtonElement>('[data-layout-path="layout.1.stages.0"]')!.click(),
+    )
+    expect(input('Heading').value).toBe('New design')
+    await click('Workspace')
     await click('Edit DNA introduction')
     expect(panel.querySelector('[role="combobox"]')?.textContent).toContain('Forbes, DR')
     expect(

@@ -6,7 +6,7 @@ This guide describes the Oak workspace. The standalone toolbar also retains olde
 
 ## Open and navigate
 
-Open an authenticated draft preview and expand the Oak dot, or press **E**. The workspace contains content navigation, editing modes, page blocks, annotations, shared content, preview widths and revisions. **Escape** goes back a layer, then collapses the panel. Closing a drawer, changing its width or collapsing the workspace retains pending edits.
+Open an authenticated draft preview and expand the Oak dot, or press **E**. The workspace contains content navigation, editing modes, page blocks, annotations, shared content, preview widths and revisions. **Escape** goes back a layer, then collapses the panel. From three or more layers deep, the **Workspace** button returns directly to the editor menu. Closing a drawer, changing its width or collapsing the workspace retains pending edits.
 
 Use **Desktop** and **Mobile** to change the website iframe width. The editor itself is desktop-only. Settings control Standard/Large sidebar size, reduced motion and placement in any of the four corners. Drag or throw the collapsed dot to reposition it; the chosen corner is remembered in this browser.
 

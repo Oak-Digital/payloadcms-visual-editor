@@ -469,6 +469,22 @@ export function ArrangeEditor({
       : undefined
   }, [picker?.key, sessions])
   const [pickerSelection, setPickerSelection] = useState<MediaChoice>()
+  const nestedDepth =
+    selectedRow && blockLayout
+      ? fieldLayoutTrail([blockLayout], selectedRow)
+          .slice(1)
+          .filter(({ type }) => type === 'item' || type === 'array' || type === 'blocks').length
+      : 0
+  const drawerDepth =
+    1 +
+    Number(Boolean(layoutView)) +
+    Number(Boolean(adding)) +
+    Number(Boolean(adding?.blockType)) +
+    Number(Boolean(selectedBlock)) +
+    nestedDepth +
+    Number(Boolean(target && !inlineFields)) +
+    Number(Boolean(picker)) +
+    Number(Boolean(pickerSelection))
   const blockLists = Object.entries(sessions)
     .filter(([key]) => key === (layoutView?.key ?? documentKey(documentInfo)))
     .flatMap(([key, session]) =>
@@ -606,6 +622,20 @@ export function ArrangeEditor({
     refreshing,
     operation,
   ])
+
+  function goHome() {
+    setPicker(undefined)
+    setPickerSelection(undefined)
+    setAdding(undefined)
+    setSelectedBlock(undefined)
+    setSelectedRow(undefined)
+    setTarget(undefined)
+    setRichTextAnchor(undefined)
+    setLayoutView(undefined)
+    setBlockMode('edit')
+    setTab(panelContainer ? 'content' : 'menu')
+    onHome?.()
+  }
 
   function goBack() {
     if (busy) return
@@ -2691,6 +2721,17 @@ export function ArrangeEditor({
                   </h2>
                 </div>
                 <div className={styles.headerActions}>
+                  {tab === 'content' && drawerDepth > 2 && (
+                    <button
+                      className={styles.workspaceShortcut}
+                      disabled={busy}
+                      onClick={goHome}
+                      title={onHome ? 'Back to Workspace' : 'Back to menu'}
+                      type="button"
+                    >
+                      {onHome ? 'Workspace' : 'Menu'}
+                    </button>
+                  )}
                   <button
                     aria-label={panelContainer ? 'Collapse editor' : 'Close content editor'}
                     onClick={onClose}
