@@ -46,7 +46,7 @@ Canvas-editable collections need a root `layout` blocks field, native drafts and
 Install the Oak Digital package and pin the version in your host app.
 
 ```sh
-pnpm add --save-exact @oak-digital/payload-visual-editor@0.1.1
+pnpm add --save-exact @oak-digital/payload-visual-editor@0.1.3
 ```
 
 The retained `dev/` app is an upstream demo. The root `pnpm dev` command runs the package watcher.
