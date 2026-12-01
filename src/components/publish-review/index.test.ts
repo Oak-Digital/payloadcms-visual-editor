@@ -99,6 +99,45 @@ it('groups fields by section identity even when sections share the same name', (
   expect([...rows].every((row) => !row.open)).toBe(true)
 })
 
+it('offers a direct action only for editable validation paths', () => {
+  const html = renderToStaticMarkup(
+    createElement(PublishReview, {
+      loading: false,
+      canEditField: (_, issue) => issue.path.startsWith('layout.'),
+      onEdit: () => {},
+      items: [
+        {
+          key: 'page',
+          collection: 'pages',
+          pending: true,
+          status: 'failed',
+          label: 'Home',
+          revision: '1',
+          published: true,
+          draft: true,
+          changes: [],
+          error: 'Validation failed',
+          fieldErrors: [
+            {
+              path: 'layout.0.links.0.link.label',
+              label: 'Links 1 > Label',
+              message: 'Enter a label.',
+            },
+            { path: 'external', label: 'External field', message: 'Enter a value.' },
+          ],
+        },
+      ],
+    }),
+  )
+  const container = document.createElement('div')
+  container.innerHTML = html
+  expect([...container.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+    'LabelEnter a label.',
+    'Edit content',
+  ])
+  expect(container.textContent).toContain('External field')
+})
+
 it.each([
   [false, false, 'Will remain unavailable to visitors'],
   [true, false, 'Will become unavailable to visitors'],

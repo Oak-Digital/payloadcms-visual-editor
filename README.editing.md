@@ -46,7 +46,7 @@ Arrays and nested blocks share Edit/Rearrange views with shared-content lists. A
 
 Review shows the proposed content first, with the published value in a collapsed comparison. Rich-text edits are grouped as one change; removals are explicit. Review itself does not save documents or versions. The proposed operations are frozen during review, and stale revisions are rejected at persistence.
 
-Page/layout sessions and shared-content sessions have separate publishing scopes. Saving or publishing multiple documents is sequential, with a transaction per document. If a later document fails, successful outcomes are retained and unsaved work remains available. Refresh the review before retrying publication; successful documents are not replayed. Validation errors identify affected fields; **Edit content** returns to editing with the pending work intact.
+Page/layout sessions and shared-content sessions have separate publishing scopes. Saving or publishing multiple documents is sequential, with a transaction per document. If a later document fails, successful outcomes are retained and unsaved work remains available. Refresh the review before retrying publication; successful documents are not replayed. Select a validation error to open and highlight its field. Pending edits stay in place.
 
 The footer keeps save/publish actions and status visible. Details collapse after inactivity; errors, busy states and recovery notices keep them open. A refresh failure after a successful save preserves the saved outcome and offers a refresh-only retry. Retrying refresh does not repeat persistence.
 

@@ -175,3 +175,26 @@ export function remapArrangePath(
   }
   return parts.join('.')
 }
+
+/** Resolve a proposed validation path against the sidebar's stable row identities. */
+export function originalArrangePath(
+  path: string,
+  original: ArrangeSnapshot['orders'],
+  orders: Record<string, string[]>,
+) {
+  if (!safePath(path)) return undefined
+  const resolved: string[] = []
+  for (const part of path.split('.')) {
+    const parent = resolved.join('.')
+    const ids = Object.hasOwn(orders, parent) ? orders[parent] : undefined
+    if (ids && /^\d+$/.test(part)) {
+      const id = ids[Number(part)]
+      const index = original[parent]?.findIndex((row) => row.id === id) ?? -1
+      if (index < 0) return undefined
+      resolved.push(String(index))
+    } else {
+      resolved.push(part)
+    }
+  }
+  return resolved.join('.')
+}

@@ -427,13 +427,16 @@ it('reports distinct save/publish states to the footer without duplicating them 
       ),
     )
     expect(panel.querySelectorAll('[role="alert"]')).toHaveLength(1)
-    expect(panel.textContent).toContain('Title: Enter a title.')
+    const fix = [...panel.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Enter a title.'),
+    )
+    expect(fix?.textContent).toContain('Title')
     expect(panel.textContent).not.toContain('The following fields are invalid')
     expect(panel.textContent).not.toContain('Try saving again')
-    await act(async () =>
-      [...panel.querySelectorAll('button')]
-        .find((button) => button.textContent === 'Edit content')!
-        .click(),
+    expect(pending.mock.lastCall?.[6]).toBe('')
+    await act(async () => fix!.click())
+    expect(panel.querySelector('[data-validation-field] input')?.getAttribute('aria-label')).toBe(
+      'Title',
     )
     expect(panel.querySelector('[aria-label="Publish review"]')).toBeNull()
     expect(actions.textContent).toContain('Review & publish')

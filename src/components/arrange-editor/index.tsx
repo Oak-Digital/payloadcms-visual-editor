@@ -29,12 +29,13 @@ import {
   type ArrangeField,
   type ArrangeSnapshot,
   type LayoutSource,
+  originalArrangePath,
   remapArrangePath,
 } from '../../utils/arrange.js'
 import { documentKey, fieldDocument } from '../../utils/field-target.js'
 import { MediaPicker } from '../media-picker/index.js'
 import { imageFieldAt, previewImages } from '../media-picker/preview.js'
-import { EditorRequestError } from '../../utils/editor-error.js'
+import { EditorRequestError, type FieldIssue } from '../../utils/editor-error.js'
 import { PublishReview, type PublishReviewItem } from '../publish-review/index.js'
 import { RevisionHistory } from '../revision-history/index.js'
 import { RichTextOverlay } from '../rich-text-editor/overlay.js'
@@ -42,6 +43,7 @@ import { RichTextSidebar } from '../rich-text-editor/sidebar.js'
 import { EditorIcon } from '../workspace/icons.js'
 import { imagePlaceholder } from '../../utils/image-placeholder.js'
 import { SchemaFields } from '../schema-fields/index.js'
+import { ValidationField } from '../schema-fields/validation-field.js'
 import { ScalarField, scalarFieldTypes } from '../schema-fields/scalar-field.js'
 import { findFieldLayout, fieldLayoutTrail } from '../../utils/field-layout.js'
 import styles from './styles.module.scss'
@@ -250,6 +252,9 @@ export function ArrangeEditor({
     setRedoStack([])
   }
   const [target, setTarget] = useState<Target>()
+  const [fieldIssue, setFieldIssue] = useState<FieldIssue & { key: string }>()
+  const issueAt = (key: string, path: string) =>
+    fieldIssue?.key === key && fieldIssue.path === path ? fieldIssue : undefined
   const [richTextAnchor, setRichTextAnchor] = useState<HTMLElement>()
   const [cachedRichText, setCachedRichText] = useState<Target & { anchor: HTMLElement }>()
   const [hovered, setHovered] = useState<{ id?: string } & Target>()
@@ -541,8 +546,9 @@ export function ArrangeEditor({
   const hasDrafts = Object.values(sessions).some(
     (session) => session.snapshot.publicationStatus !== 'published',
   )
-  const publicationError = reviewItems.find((item) => item.status === 'failed')?.error
-  const footerError = error || publicationError || recoveryNotice
+  const failedPublication = reviewItems.find((item) => item.status === 'failed')
+  const publicationError = failedPublication?.error
+  const footerError = error || (!failedPublication?.fieldErrors?.length && publicationError) || recoveryNotice
   const badge =
     !ready && !error
       ? 'Loading…'
@@ -624,6 +630,7 @@ export function ArrangeEditor({
   ])
 
   function goHome() {
+    setFieldIssue(undefined)
     setPicker(undefined)
     setPickerSelection(undefined)
     setAdding(undefined)
@@ -1444,6 +1451,7 @@ export function ArrangeEditor({
       same(current.changes[target.path] ?? current.snapshot.fields[target.path].value, value)
     )
       return
+    if (issueAt(target.key, target.path)) setFieldIssue(undefined)
     rememberEdit()
     setError('')
     setSessions((previous) => {
@@ -2076,6 +2084,7 @@ export function ArrangeEditor({
 
   async function preparePublish() {
     if (saving.current || busy || needsSync || historical || Object.keys(recoveries).length) return
+    setFieldIssue(undefined)
     onReveal?.()
     if (tab !== 'publish') publishReturnTab.current = tab
     setTab('publish')
@@ -2347,14 +2356,73 @@ export function ArrangeEditor({
     return success
   }
 
+  function validationDestination(key: string, issue: FieldIssue) {
+    const source = sessions[key] ?? reviewSessions.current[key]
+    if (!source) return
+    const orders = expandedOrders(source)
+    const path = originalArrangePath(issue.path, orders, source.orders)
+    if (!path) return
+    const descriptor = Object.hasOwn(source.snapshot.fields, path) && source.snapshot.fields[path]
+    const trail = fieldLayoutTrail(source.snapshot.layout ?? [], path)
+    const node = trail.at(-1)
+    const isList = Object.hasOwn(orders, path)
+    if (!descriptor && !isList) return
+    if (presentation[key]?.[path]?.hidden ?? (descriptor && descriptor.hidden)) return
+
+    const listPath = Object.keys(orders)
+      .filter((list) => path.startsWith(`${list}.`))
+      .sort((a, b) => a.length - b.length)[0]
+    const rootRow = listPath && `${listPath}.${path.slice(listPath.length + 1).split('.')[0]}`
+    const root = listPath && orders[listPath][Number(rootRow!.split('.').at(-1))]
+    const block = listPath && root ? { key, path: listPath, id: root.id } : undefined
+    const row =
+      isList && block && node
+        ? path
+        : trail.filter(({ type, path }) => type === 'item' && path !== rootRow).at(-1)?.path
+    const settings = key === settingsKey && Boolean(source.snapshot.settings?.includes(path))
+    const opensControl =
+      descriptor &&
+      !isList &&
+      (!panelContainer ||
+        !block ||
+        !node ||
+        (!scalarFieldTypes.includes(descriptor.type) && descriptor.type !== 'reference'))
+    return { path, block, row, settings, opensControl }
+  }
+
+  function editReviewItem(item: PublishReviewItem, issue?: FieldIssue) {
+    const source = reviewSessions.current[item.key]
+    if (!source) return
+    const destination = issue && validationDestination(item.key, issue)
+    setSessions((previous) => ({
+      ...previous,
+      [item.key]: previous[item.key] ?? source,
+    }))
+    selectOwner(item.key)
+    setRichTextAnchor(undefined)
+    setPicker(undefined)
+    setPickerSelection(undefined)
+    setSelectedBlock(destination?.block)
+    setSelectedRow(destination?.row)
+    setTarget(destination?.opensControl ? { key: item.key, path: destination.path } : undefined)
+    setFieldIssue(
+      issue && destination ? { ...issue, path: destination.path, key: item.key } : undefined,
+    )
+    setTab(destination?.settings ? 'settings' : 'content')
+    setBlockMode('edit')
+    if (destination?.block) scrollToBlock(item.key, destination.block.path, destination.block.id)
+  }
+
   const selectedContent = field &&
     session &&
     field.type !== 'array' &&
     field.type !== 'list' &&
     target && (
-      <section
-        aria-label="Selected content"
+      <ValidationField
+        as="section"
         className={inlineFields ? styles.inlineField : undefined}
+        issue={!inlineFields && tab !== 'settings' ? issueAt(target.key, target.path) : undefined}
+        label="Selected content"
       >
         {!inlineFields && field.type !== 'relationship' && (
           <h3>
@@ -2495,7 +2563,7 @@ export function ArrangeEditor({
             )}
           </div>
         )}
-      </section>
+      </ValidationField>
     )
 
   const renderBlockField = ([path, descriptor]: [string, ArrangeField], index: number) => {
@@ -3065,6 +3133,7 @@ export function ArrangeEditor({
                             ['array', 'blocks'].includes(layoutViewNode.type) &&
                             selectedSession.snapshot.orders[layoutViewNode.path] ? (
                               <NestedList
+                                issue={issueAt(selectedBlock.key, layoutViewNode.path)}
                                 label={layoutViewNode.label}
                                 rows={expandedOrders(selectedSession)[layoutViewNode.path]}
                                 ids={
@@ -3095,7 +3164,14 @@ export function ArrangeEditor({
                             ) : (
                               layoutNodes && (
                                 <SchemaFields
-                                  activePath={target?.path}
+                                  activePath={
+                                    fieldIssue?.key === selectedBlock.key
+                                      ? fieldIssue.path
+                                      : target?.path
+                                  }
+                                  fieldIssue={
+                                    fieldIssue?.key === selectedBlock.key ? fieldIssue : undefined
+                                  }
                                   nodes={layoutNodes}
                                   visible={(node) => {
                                     const field = selectedSession.snapshot.fields[node.path]
@@ -3214,7 +3290,10 @@ export function ArrangeEditor({
                                           value={value}
                                           disabled={busy || needsSync}
                                           onChange={(value) =>
-                                            stage({ key: selectedBlock.key, path: node.path }, value)
+                                            stage(
+                                              { key: selectedBlock.key, path: node.path },
+                                              value,
+                                            )
                                           }
                                         />
                                       )
@@ -3282,7 +3361,11 @@ export function ArrangeEditor({
                                       (list) => list.key === key && list.path === path,
                                     )
                                     return (
-                                      <div key={`${key}:${path}`}>
+                                      <ValidationField
+                                        focusContainer
+                                        issue={issueAt(key, path)}
+                                        key={`${key}:${path}`}
+                                      >
                                         {blockMode === 'rearrange' ? (
                                           <SortableBlocks
                                             blocks={blocks.map(({ id, label }) => ({
@@ -3343,7 +3426,7 @@ export function ArrangeEditor({
                                             </span>
                                           </button>
                                         )}
-                                      </div>
+                                      </ValidationField>
                                     )
                                   }),
                               )}
@@ -3555,7 +3638,7 @@ export function ArrangeEditor({
                               const label =
                                 descriptor.label || humanize(path.split('.').at(-1) || path)
                               return (
-                                <div key={path}>
+                                <ValidationField issue={issueAt(settingsKey, path)} key={path}>
                                   {descriptor.localized === false && <small>All languages</small>}
                                   {scalarFieldTypes.includes(descriptor.type) ? (
                                     <ScalarField
@@ -3577,7 +3660,7 @@ export function ArrangeEditor({
                                   {target?.path === path &&
                                     !scalarFieldTypes.includes(descriptor.type) &&
                                     selectedContent}
-                                </div>
+                                </ValidationField>
                               )
                             })}
                         </section>
@@ -3587,23 +3670,13 @@ export function ArrangeEditor({
                   {tab === 'publish' && (
                     <>
                       <PublishReview
+                        canEditField={(item, issue) =>
+                          Boolean(validationDestination(item.key, issue))
+                        }
                         items={reviewItems}
                         loading={reviewLoading}
                         failed={reviewFailed}
-                        onEdit={(item) => {
-                          const session = reviewSessions.current[item.key]
-                          if (!session) return
-                          setSessions((previous) => ({
-                            ...previous,
-                            [item.key]: previous[item.key] ?? session,
-                          }))
-                          selectOwner(item.key)
-                          setTarget(undefined)
-                          setSelectedBlock(undefined)
-                          setSelectedRow(undefined)
-                          setTab('content')
-                          setBlockMode('edit')
-                        }}
+                        onEdit={editReviewItem}
                       />
                       {!busy && (
                         <button

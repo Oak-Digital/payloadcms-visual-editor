@@ -7,6 +7,20 @@
 .field {
   min-width: 0;
 }
+.invalidField {
+  padding: 10px;
+  border: 1px solid #e8a295;
+  border-radius: 10px;
+  background: #e8a2950c;
+  scroll-margin-block: 12px;
+}
+.invalidField > .validationMessage {
+  display: block;
+  margin-top: 8px;
+  color: #ffb2a8;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
 .section {
   display: grid;
   gap: 12px;

@@ -1,9 +1,11 @@
 'use client'
 
 import { useState } from 'react'
+import { ValidationField } from '../schema-fields/validation-field.js'
 import styles from './styles.module.scss'
 
 export function NestedList({
+  issue,
   label,
   rows,
   ids,
@@ -14,6 +16,7 @@ export function NestedList({
   onMove,
   onAdd,
 }: {
+  issue?: { message: string }
   label: string
   rows: { id: string; label: string }[]
   ids: string[]
@@ -28,7 +31,13 @@ export function NestedList({
   const [choosing, setChoosing] = useState(false)
   const [dragged, setDragged] = useState<string>()
   return (
-    <section className={styles.nestedList} aria-label={label}>
+    <ValidationField
+      as="section"
+      className={styles.nestedList}
+      focusContainer
+      issue={issue}
+      label={label}
+    >
       <nav className={styles.blockModes} aria-label={`${label} mode`}>
         <button type="button" aria-pressed={!rearrange} onClick={() => setRearrange(false)}>
           Edit
@@ -130,6 +139,6 @@ export function NestedList({
             {type.label}
           </button>
         ))}
-    </section>
+    </ValidationField>
   )
 }

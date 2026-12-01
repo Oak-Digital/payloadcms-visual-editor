@@ -3,11 +3,14 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
 import type { FieldLayout } from '../../utils/field-layout.js'
+import type { FieldIssue } from '../../utils/editor-error.js'
 
 import styles from './styles.module.scss'
+import { ValidationField } from './validation-field.js'
 
 export function SchemaFields({
   activePath,
+  fieldIssue,
   nodes,
   onOpen,
   renderCollection,
@@ -15,6 +18,7 @@ export function SchemaFields({
   visible,
 }: {
   activePath?: string
+  fieldIssue?: FieldIssue
   nodes: FieldLayout[]
   onOpen: (node: FieldLayout) => void
   renderCollection?: (node: FieldLayout) => ReactNode
@@ -45,6 +49,7 @@ export function SchemaFields({
     }
     visit(nodes)
     setSections((current) => ({ ...current, ...selected }))
+    if (fieldIssue?.path === activePath) return
     const frame = requestAnimationFrame(() => {
       const leaf = [
         ...(root.current?.querySelectorAll<HTMLElement>('[data-layout-leaf]') ?? []),
@@ -61,14 +66,17 @@ export function SchemaFields({
         ?.focus({ preventScroll: true })
     })
     return () => cancelAnimationFrame(frame)
-  }, [activePath, nodes])
+  }, [activePath, fieldIssue, nodes])
   const available = (node: FieldLayout): boolean =>
     node.children ? node.children.some(available) || visible(node) : visible(node)
   const render = (list: FieldLayout[]): ReactNode =>
     list.filter(available).map((node) => {
       if (['array', 'blocks', 'item'].includes(node.type)) {
         return (
-          <div key={node.path}>
+          <ValidationField
+            issue={fieldIssue?.path === node.path ? fieldIssue : undefined}
+            key={node.path}
+          >
             {renderCollection && node.type !== 'item' ? (
               renderCollection(node)
             ) : (
@@ -86,7 +94,7 @@ export function SchemaFields({
                 <span aria-hidden="true">›</span>
               </button>
             )}
-          </div>
+          </ValidationField>
         )
       }
       if (node.type === 'tabs') {
@@ -136,9 +144,14 @@ export function SchemaFields({
         )
       }
       return (
-        <div className={styles.field} data-layout-leaf={node.path} key={node.path}>
+        <ValidationField
+          className={styles.field}
+          issue={fieldIssue?.path === node.path ? fieldIssue : undefined}
+          key={node.path}
+          path={node.path}
+        >
           {renderField(node)}
-        </div>
+        </ValidationField>
       )
     })
   return (

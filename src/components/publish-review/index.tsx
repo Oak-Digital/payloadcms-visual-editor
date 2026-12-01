@@ -7,6 +7,7 @@ import type { PublishReviewData } from '../../utils/publish-review.js'
 
 import { readableLabel } from '../../utils/publish-review.js'
 import { recoveryValue } from '../../utils/recovery.js'
+import { EditorIcon } from '../workspace/icons.js'
 import styles from './styles.module.scss'
 
 export type PublishReviewItem = {
@@ -64,15 +65,17 @@ function groupIssues(issues: FieldIssue[]) {
 }
 
 export function PublishReview({
+  canEditField,
   failed = false,
   items,
   loading,
   onEdit,
 }: {
+  canEditField?: (item: PublishReviewItem, issue: FieldIssue) => boolean
   failed?: boolean
   items: PublishReviewItem[]
   loading: boolean
-  onEdit: (item: PublishReviewItem) => void
+  onEdit: (item: PublishReviewItem, issue?: FieldIssue) => void
 }) {
   return (
     <section aria-label="Publish review" className={styles.review}>
@@ -149,6 +152,56 @@ export function PublishReview({
                   </details>
                 )}
                 {item.usage?.incomplete && <p>Some usage details are unavailable.</p>}
+                {item.error && (
+                  <div className={styles.failure}>
+                    {item.fieldErrors?.length ? (
+                      <>
+                        <p className={styles.failureTitle} role="alert">
+                          Required fixes
+                        </p>
+                        {groupIssues(item.fieldErrors).map(([group, issues]) => (
+                          <div className={styles.issueGroup} key={group}>
+                            {group && <h4>{group}</h4>}
+                            <ul>
+                              {issues.map((issue) => {
+                                const text = (
+                                  <span className={styles.issueCopy}>
+                                    <strong>{issue.field}</strong>
+                                    <small>{issue.message}</small>
+                                  </span>
+                                )
+                                return (
+                                  <li key={JSON.stringify([issue.path, issue.message])}>
+                                    {canEditField?.(item, issue) ? (
+                                      <button
+                                        className={styles.issue}
+                                        onClick={() => onEdit(item, issue)}
+                                        type="button"
+                                      >
+                                        {text}
+                                        <EditorIcon name="chevron" />
+                                      </button>
+                                    ) : (
+                                      <div className={styles.issue}>{text}</div>
+                                    )}
+                                  </li>
+                                )
+                              })}
+                            </ul>
+                          </div>
+                        ))}
+                      </>
+                    ) : (
+                      <p role="alert">{item.error}</p>
+                    )}
+                    {(!item.fieldErrors?.length ||
+                      item.fieldErrors.some((issue) => !canEditField?.(item, issue))) && (
+                      <button onClick={() => onEdit(item)} type="button">
+                        Edit content
+                      </button>
+                    )}
+                  </div>
+                )}
                 {!item.changes.length && <p>No content differences.</p>}
                 {!!item.changes.length && (
                   <p className={styles.sectionCount}>
@@ -189,35 +242,6 @@ export function PublishReview({
                     </div>
                   </details>
                 ))}
-                {item.error && (
-                  <div className={styles.failure}>
-                    <div role="alert">
-                      {item.fieldErrors?.length ? (
-                        <>
-                          <p>Fix these fields before publishing:</p>
-                          {groupIssues(item.fieldErrors).map(([group, issues]) => (
-                            <div className={styles.issueGroup} key={group}>
-                              {group && <strong>{group}</strong>}
-                              <ul>
-                                {issues.map((issue) => (
-                                  <li key={`${issue.path}:${issue.message}`}>
-                                    <span>{issue.field}:</span> {issue.message}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ))}
-                        </>
-                      ) : (
-                        <p>{item.error}</p>
-                      )}
-                    </div>
-                    <p>Your edits are kept.</p>
-                    <button onClick={() => onEdit(item)} type="button">
-                      Edit content
-                    </button>
-                  </div>
-                )}
               </article>
             )
           })}

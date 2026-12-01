@@ -17,12 +17,13 @@ import {
   writeRecovery,
   type RecoveryRecord,
 } from '../../utils/recovery.js'
-import { EditorRequestError } from '../../utils/editor-error.js'
+import { EditorRequestError, type FieldIssue } from '../../utils/editor-error.js'
 import { PublishReview, type PublishReviewItem } from '../publish-review/index.js'
 import { EditorIcon } from '../workspace/icons.js'
 import { SchemaFields } from '../schema-fields/index.js'
+import { ValidationField } from '../schema-fields/validation-field.js'
 import { ScalarField } from '../schema-fields/scalar-field.js'
-import { findFieldLayout } from '../../utils/field-layout.js'
+import { fieldLayoutTrail, findFieldLayout } from '../../utils/field-layout.js'
 import styles from './styles.module.scss'
 
 type Session = {
@@ -45,6 +46,25 @@ const find = (nodes: SharedNode[], path: string): SharedNode | undefined => {
       find(n.children ?? [], path) || n.rows?.map((r) => find(r.children, path)).find(Boolean)
     if (child) return child
   }
+}
+
+function validationLayers(snapshot: SharedSnapshot, path: string) {
+  if (!find(snapshot.nodes, path)) return
+  const trail = fieldLayoutTrail(snapshot.layout ?? [], path)
+  if (!trail.length) return
+  const layers: Layer[] = []
+  for (const node of trail) {
+    if (node.type === 'array' || node.type === 'blocks') {
+      layers.push({ path: node.path, label: node.label })
+    } else if (node.type === 'item') {
+      const parent = layers.at(-1)
+      const row =
+        parent && find(snapshot.nodes, parent.path)?.rows?.[Number(node.path.split('.').at(-1))]
+      if (!parent || !row) return
+      layers.push({ path: parent.path, row: row.id, label: node.label })
+    }
+  }
+  return layers
 }
 
 export function SharedContentEditor({
@@ -82,6 +102,8 @@ export function SharedContentEditor({
   const unreadRecovery = useRef(new Set<string>())
   const [recoveryNotice, setRecoveryNotice] = useState('')
   const [layers, setLayers] = useState<Layer[]>([])
+  const [fieldIssue, setFieldIssue] = useState<FieldIssue & { key: string }>()
+  const issueLayers = useRef<{ key: string; layers: Layer[] } | undefined>(undefined)
   const layerCache = useRef<Record<string, Layer[]>>({})
   const previousKey = useRef(keyOf(target))
   const titleRef = useRef<HTMLHeadingElement>(null)
@@ -102,6 +124,7 @@ export function SharedContentEditor({
   const generation = useRef(0)
   const key = keyOf(target),
     session = sessions[key]
+  const activeIssue = fieldIssue?.key === key ? fieldIssue : undefined
   const current = layers.at(-1),
     node = current && session ? find(session.snapshot.nodes, current.path) : undefined
   const focusPath =
@@ -160,7 +183,9 @@ export function SharedContentEditor({
   useEffect(() => {
     layerCache.current[previousKey.current] = layers
     previousKey.current = key
-    setLayers(layerCache.current[key] ?? [])
+    const jump = issueLayers.current
+    setLayers(jump?.key === key ? jump.layers : (layerCache.current[key] ?? []))
+    issueLayers.current = undefined
     setValues({})
     setRelation(undefined)
     setError('')
@@ -332,6 +357,7 @@ export function SharedContentEditor({
     return () => window.removeEventListener('keydown', handler, true)
   })
   const change = (op: SharedOperation) => {
+    if (activeIssue?.path === op.path) setFieldIssue(undefined)
     generation.current++
     setBusy(true)
     setSessions((all) => {
@@ -375,6 +401,7 @@ export function SharedContentEditor({
   }
   const preparePublish = async () => {
     if (busy || saving || Object.keys(recoveries).length) return
+    setFieldIssue(undefined)
     setReview(true)
     setBusy(true)
     setError('')
@@ -531,6 +558,21 @@ export function SharedContentEditor({
     }
   })
   const rowLabel = (n: SharedNode) => (n.rows ? `${n.rows.length} items` : '')
+
+  function editReviewItem(item: PublishReviewItem, issue?: FieldIssue) {
+    const source = sessions[item.key]
+    if (!source) return
+    const layers = issue && validationLayers(source.snapshot, issue.path)
+    setFieldIssue(issue && layers ? { ...issue, key: item.key } : undefined)
+    setReview(false)
+    if (item.key === key && layers) {
+      setLayers(layers)
+    } else {
+      if (layers) issueLayers.current = { key: item.key, layers }
+      onOpen(source.target)
+    }
+  }
+
   const value = (n: SharedNode) => (Object.hasOwn(values, n.path) ? values[n.path] : n.value)
   const openRelation = (n: SharedNode) => {
     setRelation(n)
@@ -735,15 +777,14 @@ export function SharedContentEditor({
         {review ? (
           <>
             <PublishReview
+              canEditField={(item, issue) => {
+                const source = sessions[item.key]
+                return Boolean(source && validationLayers(source.snapshot, issue.path))
+              }}
               items={reviewItems}
               loading={busy && !saving}
               failed={reviewFailed}
-              onEdit={(item) => {
-                const session = sessions[item.key]
-                if (!session) return
-                setReview(false)
-                onOpen(session.target)
-              }}
+              onEdit={editReviewItem}
             />
             <button disabled={busy} onClick={() => void preparePublish()}>
               Refresh review
@@ -800,6 +841,7 @@ export function SharedContentEditor({
           </>
         ) : node?.rows && !current?.row ? (
           <NestedList
+            issue={activeIssue?.path === node.path ? activeIssue : undefined}
             label={node.label}
             rows={node.rows}
             ids={node.rows.map((row) => row.id)}
@@ -828,6 +870,8 @@ export function SharedContentEditor({
           <>
             {session && (
               <SchemaFields
+                activePath={activeIssue?.path}
+                fieldIssue={activeIssue}
                 nodes={
                   focusPath
                     ? (findFieldLayout(session.snapshot.layout ?? [], focusPath)?.children ?? [])
