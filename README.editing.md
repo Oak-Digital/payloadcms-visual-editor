@@ -36,7 +36,7 @@ The Blocks list starts in Edit mode. Selecting a block reveals its controls and 
 
 Added blocks receive stable row IDs and can be edited before saving. Without a host pending-preview renderer, they appear as neutral draft cards with starter text and image placeholders; those placeholders are never saved as media. A duplicate carries pending field edits, regenerates nested row IDs and retains media/relationship references. Removing a block hides it immediately. These operations stay pending and participate in undo/redo.
 
-Switch to **Rearrange** for drag handles and move buttons. On the canvas, drag within a block or use its contextual controls; the handle also accepts Up/Down keys. Content selection is suspended while rearranging. Returning to Edit retains the pending order and field values.
+Switch to **Rearrange** and drag a block card or use its move buttons. On the canvas, drag within a block or use its contextual controls. The canvas handle also accepts Up/Down keys. Content selection is suspended while rearranging. Returning to Edit retains the pending order and field values.
 
 Arrays and nested blocks share Edit/Rearrange views with shared-content lists. Add, duplicate, remove and move actions respect schema limits and field permissions. Copies include pending child edits and receive independent nested row IDs. See [host integration](README.integration.md#mark-block-lists) for the required bindings and schema options.
 

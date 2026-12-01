@@ -441,7 +441,7 @@ function WorkspaceShell({
       if (dialog.current?.open) return
       const target = event.target as HTMLElement
       const typing = target.closest('input, textarea, select, [contenteditable="true"]')
-      if (event.key === 'Escape' && open) {
+      if (event.key === 'Escape' && open && !event.defaultPrevented) {
         event.preventDefault()
         if (view === 'editor') send('visual-editor:back')
         else if (view === 'annotations' && annotationEditing)

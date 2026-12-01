@@ -54,6 +54,7 @@ import { CanvasBlockControls } from './canvas-block-controls.js'
 import { BlockPlacement } from './block-placement.js'
 import { createDraftBlockPreviews } from './draft-block-preview.js'
 import { createCanvasTextEditor } from './canvas-text.js'
+import { SortableBlocks } from './sortable-blocks.js'
 
 type Session = {
   additions: Record<
@@ -512,11 +513,6 @@ export function ArrangeEditor({
   const committed = useRef(new Set<string>())
   const nextTarget = useRef<Target | undefined>(undefined)
   const saving = useRef(false)
-  const [dragging, setDragging] = useState<{
-    id: string
-    key: string
-    path: string
-  }>()
   const initialised = useRef(false)
   const count = Object.values(sessions).reduce(
     (total, session) =>
@@ -2841,7 +2837,6 @@ export function ArrangeEditor({
                           type="button"
                           onClick={() => {
                             setBlockMode(mode)
-                            setDragging(undefined)
                             setTarget(undefined)
                             setSelectedRow(undefined)
                             setSelectedBlock(undefined)
@@ -2883,7 +2878,6 @@ export function ArrangeEditor({
                           aria-pressed={blockMode === mode}
                           onClick={() => {
                             setBlockMode(mode)
-                            setDragging(undefined)
                           }}
                           type="button"
                         >
@@ -3248,53 +3242,25 @@ export function ArrangeEditor({
                                     )
                                     return (
                                       <div key={`${key}:${path}`}>
-                                        <ol
-                                          aria-label={`${path} block order`}
-                                          className={styles.blocks}
-                                        >
-                                          {blocks.map(({ id, label }, index) => (
-                                            <li
-                                              key={id}
-                                              onDragOver={(event) => {
-                                                if (
-                                                  blockMode === 'rearrange' &&
-                                                  dragging?.key === key &&
-                                                  dragging.path === path
-                                                ) {
-                                                  event.preventDefault()
-                                                }
-                                              }}
-                                              onDrop={(event) => {
-                                                event.preventDefault()
-                                                if (
-                                                  blockMode === 'rearrange' &&
-                                                  !busy &&
-                                                  !needsSync &&
-                                                  dragging?.key === key &&
-                                                  dragging.path === path
-                                                ) {
-                                                  move(key, path, dragging.id, index)
-                                                }
-                                                setDragging(undefined)
-                                              }}
-                                            >
-                                              {blockMode === 'rearrange' && (
-                                                <button
-                                                  aria-label={`Drag ${label.name}`}
-                                                  className={styles.handle}
-                                                  draggable={!busy && !needsSync}
-                                                  onDragEnd={() => setDragging(undefined)}
-                                                  onDragStart={(event) => {
-                                                    event.dataTransfer.setData('text/plain', id)
-                                                    event.dataTransfer.effectAllowed = 'move'
-                                                    setDragging({ id, key, path })
-                                                  }}
-                                                  type="button"
-                                                >
-                                                  ⠿
-                                                </button>
-                                              )}
-                                              {blockMode === 'edit' ? (
+                                        {blockMode === 'rearrange' ? (
+                                          <SortableBlocks
+                                            blocks={blocks.map(({ id, label }) => ({
+                                              id,
+                                              name: label.name,
+                                              title: label.title,
+                                              label: renderBlockLabel(label),
+                                            }))}
+                                            disabled={busy || needsSync}
+                                            label={`${path} block order`}
+                                            onMove={(id, index) => move(key, path, id, index)}
+                                          />
+                                        ) : (
+                                          <ol
+                                            aria-label={`${path} block order`}
+                                            className={styles.blocks}
+                                          >
+                                            {blocks.map(({ id, label }) => (
+                                              <li key={id}>
                                                 <button
                                                   aria-description={label.type}
                                                   aria-label={`Edit ${label.name}`}
@@ -3311,39 +3277,10 @@ export function ArrangeEditor({
                                                   <span>{renderBlockLabel(label)}</span>
                                                   <span aria-hidden="true"> ›</span>
                                                 </button>
-                                              ) : (
-                                                <span
-                                                  className={styles.blockLabel}
-                                                  title={label.title}
-                                                >
-                                                  {renderBlockLabel(label)}
-                                                </span>
-                                              )}
-                                              {blockMode === 'rearrange' && (
-                                                <>
-                                                  <button
-                                                    aria-label={`Move ${label.name} up`}
-                                                    disabled={busy || needsSync || index === 0}
-                                                    onClick={() => move(key, path, id, index - 1)}
-                                                    type="button"
-                                                  >
-                                                    ↑
-                                                  </button>
-                                                  <button
-                                                    aria-label={`Move ${label.name} down`}
-                                                    disabled={
-                                                      busy || needsSync || index === ids.length - 1
-                                                    }
-                                                    onClick={() => move(key, path, id, index + 1)}
-                                                    type="button"
-                                                  >
-                                                    ↓
-                                                  </button>
-                                                </>
-                                              )}
-                                            </li>
-                                          ))}
-                                        </ol>
+                                              </li>
+                                            ))}
+                                          </ol>
+                                        )}
                                         {showAddActions && list && (
                                           <button
                                             className={styles.addBlock}

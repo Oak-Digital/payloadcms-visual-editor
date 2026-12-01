@@ -2357,6 +2357,7 @@ export function VisualEditorToolbar({
   // Keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && e.defaultPrevented) return
       if ((e.target as Element).closest('dialog[data-annotation-popup]')) return
       // Don't trigger shortcuts when typing in inputs
       const target = e.target as HTMLElement
