@@ -2800,13 +2800,15 @@ export function ArrangeEditor({
                       {onHome ? 'Workspace' : 'Menu'}
                     </button>
                   )}
-                  <button
-                    aria-label={panelContainer ? 'Collapse editor' : 'Close content editor'}
-                    onClick={onClose}
-                    type="button"
-                  >
-                    {panelContainer ? <EditorIcon name="minus" /> : '×'}
-                  </button>
+                  {!headerContainer && (
+                    <button
+                      aria-label={panelContainer ? 'Collapse editor' : 'Close content editor'}
+                      onClick={onClose}
+                      type="button"
+                    >
+                      {panelContainer ? <EditorIcon name="minus" /> : '×'}
+                    </button>
+                  )}
                 </div>
               </header>
             </Portal>

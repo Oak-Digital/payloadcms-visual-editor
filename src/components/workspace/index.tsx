@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 import type { PayloadCMSDocument, SubmitAnnotation, DeleteAnnotationTicket } from '../../types.js'
@@ -312,6 +312,10 @@ function WorkspaceShell({
     (item) => item.slug === current.collection && item.pageSettings,
   )
   const [languages, setLanguages] = useState<Language[]>([])
+  const [languageOpen, setLanguageOpen] = useState(false)
+  const languageId = useId()
+  const languageButton = useRef<HTMLButtonElement>(null)
+  const activeLanguage = useRef<HTMLButtonElement>(null)
   const [languageError, setLanguageError] = useState('')
   const [languageRetry, setLanguageRetry] = useState(0)
   const [currentLabel, setCurrentLabel] = useState('Current page')
@@ -435,7 +439,15 @@ function WorkspaceShell({
       }
     })
     return () => cancelAnimationFrame(next)
-  }, [open, view])
+  }, [open, src, view])
+  useEffect(() => setLanguageOpen(false), [open, src, view])
+  useEffect(() => {
+    if (languageOpen) activeLanguage.current?.focus({ preventScroll: true })
+  }, [languageOpen])
+  const dismissLanguages = useCallback(() => {
+    setLanguageOpen(false)
+    languageButton.current?.focus({ preventScroll: true })
+  }, [])
   useEffect(() => {
     const keyboard = (event: KeyboardEvent) => {
       if (dialog.current?.open) return
@@ -443,7 +455,8 @@ function WorkspaceShell({
       const typing = target.closest('input, textarea, select, [contenteditable="true"]')
       if (event.key === 'Escape' && open && !event.defaultPrevented) {
         event.preventDefault()
-        if (view === 'editor') send('visual-editor:back')
+        if (languageOpen) dismissLanguages()
+        else if (view === 'editor') send('visual-editor:back')
         else if (view === 'annotations' && annotationEditing)
           send('visual-editor:cancel-annotation')
         else if (view !== 'home') {
@@ -464,7 +477,17 @@ function WorkspaceShell({
     }
     window.addEventListener('keydown', keyboard)
     return () => window.removeEventListener('keydown', keyboard)
-  }, [open, view, annotationEditing, send, collapse, reveal, sharedVisible])
+  }, [
+    open,
+    view,
+    annotationEditing,
+    send,
+    collapse,
+    reveal,
+    sharedVisible,
+    languageOpen,
+    dismissLanguages,
+  ])
 
   async function finishNavigation(action: 'save' | 'discard') {
     if (!navigation || busy) return
@@ -664,7 +687,8 @@ function WorkspaceShell({
         setPickerOpen(false)
       }
       if (event.data?.type === 'visual-editor:escape') {
-        if (view === 'editor') send('visual-editor:back')
+        if (languageOpen) dismissLanguages()
+        else if (view === 'editor') send('visual-editor:back')
         else if (view === 'annotations' && annotationEditing)
           send('visual-editor:cancel-annotation')
         else if (view !== 'home') {
@@ -715,7 +739,19 @@ function WorkspaceShell({
       window.removeEventListener('message', receive)
       window.removeEventListener('beforeunload', beforeUnload)
     }
-  }, [pending, busy, navigate, collapse, reveal, open, view, annotationEditing, send])
+  }, [
+    pending,
+    busy,
+    navigate,
+    collapse,
+    reveal,
+    open,
+    view,
+    annotationEditing,
+    send,
+    languageOpen,
+    dismissLanguages,
+  ])
 
   useEffect(() => {
     if (ready) {
@@ -832,6 +868,7 @@ function WorkspaceShell({
         ...memory.get(nextKey),
         navigationTab: previous?.tab === 'settings' ? 'settings' : undefined,
       })
+      setLanguageOpen(false)
       navigate({ id: String(current.id), label: currentLabel, url: url.href, locale: code })
     } catch (error) {
       setLanguageError(error instanceof Error ? error.message : 'Unable to switch language')
@@ -839,37 +876,82 @@ function WorkspaceShell({
       setSwitching(false)
     }
   }
-  const languageControl = languages.length > 0 && (
-    <label className={styles.languageControl}>
-      <span>Language</span>
-      <select
-        aria-label="Page language"
-        value={current.locale || ''}
-        disabled={busy || !ready}
-        onChange={(event) => void switchLanguage(event.target.value)}
-      >
-        {languages.map((language) => {
-          const unsaved =
-            language.code === current.locale
-              ? pending
-              : [...workspaceMemory().values()].some((entry) =>
-                  Object.values(entry.sessions ?? {}).some(
-                    (session: any) =>
-                      session.owner?.collection === current.collection &&
-                      String(session.owner?.id) === String(current.id) &&
-                      session.owner?.locale === language.code &&
-                      (Object.keys(session.changes ?? {}).length ||
-                        Object.keys(session.orders ?? {}).length),
-                  ),
+  const languageAvailable = pageSettingsEnabled && (languages.length > 0 || Boolean(languageError))
+  const languageCode = current.locale?.toUpperCase()
+  const languageTrigger = languageAvailable && (
+    <button
+      aria-controls={languageId}
+      aria-expanded={languageOpen}
+      aria-label={languageCode ? `Page language: ${languageCode}` : 'Page language'}
+      className={`${styles.iconButton} ${styles.languageTrigger}`}
+      disabled={busy || !ready}
+      onClick={() => setLanguageOpen((value) => !value)}
+      ref={languageButton}
+      type="button"
+    >
+      {languageCode || 'Language'}
+    </button>
+  )
+  const languagePanel = languageAvailable && (view === 'home' || view === 'editor') && (
+    <div
+      aria-hidden={!languageOpen}
+      aria-label="Page languages"
+      className={styles.languagePanel}
+      data-expanded={languageOpen}
+      id={languageId}
+      inert={!languageOpen}
+      role="region"
+    >
+      <div className={styles.languageClip}>
+        <div className={styles.languageChoices} aria-busy={switching}>
+          {languageError && (
+            <div className={styles.languageError}>
+              <p role="alert">{languageError}</p>
+              {!languages.length && (
+                <button type="button" onClick={() => setLanguageRetry((value) => value + 1)}>
+                  Retry languages
+                </button>
+              )}
+            </div>
+          )}
+          {languages.length > 0 && (
+            <ul>
+              {languages.map((language) => {
+                const selected = language.code === current.locale
+                const unsaved = selected
+                  ? pending
+                  : [...workspaceMemory().values()].some((entry) =>
+                      Object.values(entry.sessions ?? {}).some(
+                        (session: any) =>
+                          session.owner?.collection === current.collection &&
+                          String(session.owner?.id) === String(current.id) &&
+                          session.owner?.locale === language.code &&
+                          (Object.keys(session.changes ?? {}).length ||
+                            Object.keys(session.orders ?? {}).length),
+                      ),
+                    )
+                return (
+                  <li key={language.code}>
+                    <button
+                      aria-current={selected || undefined}
+                      disabled={busy || !ready}
+                      onClick={() =>
+                        selected ? dismissLanguages() : void switchLanguage(language.code)
+                      }
+                      ref={selected ? activeLanguage : undefined}
+                      type="button"
+                    >
+                      <span>{language.label}</span>
+                      <small>{unsaved ? 'Unsaved changes' : language.status}</small>
+                    </button>
+                  </li>
                 )
-          return (
-            <option key={language.code} value={language.code}>
-              {language.label} · {unsaved ? 'Unsaved changes' : language.status}
-            </option>
-          )
-        })}
-      </select>
-    </label>
+              })}
+            </ul>
+          )}
+        </div>
+      </div>
+    </div>
   )
   const adminURL = `${adminRoute}/collections/${encodeURIComponent(current.collection)}/${encodeURIComponent(current.id)}`
   function editorView(destination: 'blocks' | 'revisions' | 'changes' | 'settings' = 'blocks') {
@@ -965,72 +1047,77 @@ function WorkspaceShell({
           {pending && <span className={styles.dotBadge} />}
         </button>
         <div className={styles.shell} id="visual-editor-shell" inert={!open || sharedVisible}>
-          <header className={styles.header} hidden={view === 'editor'}>
-            {view === 'home' ? (
-              <a
-                aria-label="Return to Payload"
-                className={styles.identity}
-                href={adminURL}
-                title="Return to Payload"
-              >
-                <OakMark />
-              </a>
-            ) : (
+          <div className={styles.headerGroup}>
+            <header className={styles.header} hidden={view === 'editor'}>
+              {view === 'home' ? (
+                <a
+                  aria-label="Return to Payload"
+                  className={styles.identity}
+                  href={adminURL}
+                  title="Return to Payload"
+                >
+                  <OakMark />
+                </a>
+              ) : (
+                <button
+                  className={styles.iconButton}
+                  aria-label="Back"
+                  onClick={() => {
+                    if (view === 'annotations' && annotationEditing) {
+                      send('visual-editor:cancel-annotation')
+                    } else {
+                      setView('home')
+                      setPickerOpen(false)
+                    }
+                  }}
+                  type="button"
+                >
+                  <EditorIcon name={view === 'content' ? 'contentBack' : 'back'} />
+                </button>
+              )}
+              <div className={styles.headerCopy}>
+                <h2 ref={heading} tabIndex={-1}>
+                  {titles[view]}
+                </h2>
+              </div>
+              {view === 'home' && languageTrigger}
+              {view === 'home' && (
+                <button
+                  className={styles.iconButton}
+                  aria-label="Workspace settings"
+                  onClick={() => setView('settings')}
+                  type="button"
+                >
+                  <EditorIcon name="settings" />
+                </button>
+              )}
               <button
                 className={styles.iconButton}
-                aria-label="Back"
-                onClick={() => {
-                  if (view === 'annotations' && annotationEditing) {
-                    send('visual-editor:cancel-annotation')
-                  } else {
-                    setView('home')
-                    setPickerOpen(false)
-                  }
-                }}
+                aria-label="Collapse editor"
+                onClick={collapse}
                 type="button"
               >
-                <EditorIcon name={view === 'content' ? 'contentBack' : 'back'} />
+                <EditorIcon name={view === 'content' ? 'contentMinus' : 'minus'} />
               </button>
-            )}
-            <div className={styles.headerCopy}>
-              <h2 ref={heading} tabIndex={-1}>
-                {titles[view]}
-              </h2>
-            </div>
-            {view === 'home' && (
+            </header>
+            <div className={styles.editorBar} hidden={view !== 'editor'}>
+              <div
+                className={styles.editorHeading}
+                id="visual-editor-heading"
+                key={`heading:${src}`}
+              />
+              {view === 'editor' && languageTrigger}
               <button
                 className={styles.iconButton}
-                aria-label="Workspace settings"
-                onClick={() => setView('settings')}
+                aria-label="Collapse editor"
+                onClick={collapse}
                 type="button"
               >
-                <EditorIcon name="settings" />
-              </button>
-            )}
-            <button
-              className={styles.iconButton}
-              aria-label="Collapse editor"
-              onClick={collapse}
-              type="button"
-            >
-              <EditorIcon name={view === 'content' ? 'contentMinus' : 'minus'} />
-            </button>
-          </header>
-          <div
-            className={styles.editorHeading}
-            id="visual-editor-heading"
-            hidden={view !== 'editor'}
-            key={`heading:${src}`}
-          />
-          {view === 'editor' && languageControl}
-          {languageError && (
-            <div role="alert" className={styles.languageControl}>
-              {languageError}
-              <button type="button" onClick={() => setLanguageRetry((value) => value + 1)}>
-                Retry languages
+                <EditorIcon name="minus" />
               </button>
             </div>
-          )}
+            {languagePanel}
+          </div>
           <div className={styles.views}>
             {view === 'home' && (
               <section className={styles.view} key="home">
@@ -1043,13 +1130,10 @@ function WorkspaceShell({
                     <span>
                       {sources.find((item) => item.slug === current.collection)?.label ||
                         current.collection}
-                      {' / '}
-                      {current.locale || 'Default locale'}
                     </span>
                     <span className={styles.tag}>Draft preview</span>
                   </div>
                 </div>
-                {languageControl}
                 <div className={styles.tools}>
                   <nav
                     aria-label="Editor tools"

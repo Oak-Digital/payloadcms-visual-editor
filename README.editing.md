@@ -18,7 +18,7 @@ Settings also offer **Layout → Sidebar** to dock the editor on the right witho
 
 ## Page settings and languages
 
-Where enabled by the host, the language selector switches a single preview while retaining pending edits, selection and undo history per language. Returning checks the user and edited base values before resuming; conflicts require recovery review. A reload uses the existing browser recovery.
+Where enabled by the host, select the language code in the header to switch the preview language. Pending edits, selection and undo history are retained per language. Returning checks the user and edited base values before resuming; conflicts require recovery review. A reload uses the existing browser recovery.
 
 **Page settings** groups page details, SEO and publication controls using the host schema. Fields marked **All languages** are shared; their pending values carry across languages. Publish review shows whether the selected language will become public, update an existing public page or remain unavailable. Saving and publication remain explicit.
 

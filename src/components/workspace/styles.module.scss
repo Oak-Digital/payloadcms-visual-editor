@@ -336,8 +336,11 @@
     opacity 0.32s 0.13s,
     visibility 0s;
 }
+.headerGroup {
+  flex-shrink: 0;
+}
 .header,
-.editorHeading > header {
+.editorBar {
   height: 68px;
   padding: 16px 20px;
   display: flex;
@@ -393,7 +396,18 @@
   background: #303030;
 }
 .editorHeading {
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
+
+  > header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+
+    > :empty {
+      display: none;
+    }
+  }
 }
 .views {
   position: relative;
@@ -1212,11 +1226,9 @@
 // Publish review uses a single surface; other editor views retain their cards.
 .shell:has(.panel:not([hidden]) [data-publish-review='true']) {
   gap: 0;
-  .editorHeading {
+  .editorBar {
     border-bottom: 1px solid #414144;
     margin: 0 16px;
-  }
-  .editorHeading > header {
     padding-inline: 0;
   }
   .panel {
@@ -1448,15 +1460,83 @@
   }
 }
 
-.languageControl {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 20px;
-  color: #aaa;
-  select {
-    flex: 1;
-    min-width: 0;
-    color: #eee;
+.floating .languageTrigger {
+  width: auto;
+  min-width: 32px;
+  padding: 0 7px;
+  color: #ddd;
+  font-size: 12px;
+  font-weight: 600;
+
+  &[aria-expanded='true'] {
+    color: #fff;
+    background: #414144;
+  }
+}
+.languagePanel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 180ms ease-out,
+    opacity 140ms ease-out;
+
+  &[data-expanded='true'] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+}
+.languageClip {
+  min-height: 0;
+  overflow: hidden;
+}
+.languageChoices {
+  max-height: 224px;
+  margin: 0 20px 8px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  background: #222224;
+  border: 1px solid #444447;
+  border-radius: 12px;
+
+  ul {
+    display: grid;
+    gap: 2px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li > button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    min-height: 36px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    text-align: left;
+
+    &:is(:hover, [aria-current='true']) {
+      background: #39393b;
+    }
+
+    small {
+      color: #b6b6b9;
+      text-align: right;
+    }
+  }
+}
+.languageError {
+  padding: 6px 10px;
+  color: #ffb2a8;
+}
+@media (prefers-reduced-motion: reduce) {
+  .languagePanel {
+    transition: none;
   }
 }
