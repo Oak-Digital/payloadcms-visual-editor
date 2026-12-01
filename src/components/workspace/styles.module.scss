@@ -195,13 +195,6 @@
     height var(--editor-duration) cubic-bezier(0.22, 1, 0.36, 1),
     border-radius var(--editor-duration) cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.4s;
-  &[data-open='false'][data-dragging='false'][data-settling='false'] {
-    animation: float-idle 4.8s ease-in-out infinite;
-    &:hover,
-    &:focus-within {
-      animation-play-state: paused;
-    }
-  }
   &[data-open='true'] {
     width: min(var(--editor-width), calc(100cqw - 32px));
     height: min(var(--editor-height), calc(100dvh - 48px));
@@ -278,11 +271,6 @@
   box-shadow:
     0 2px 8px #0005,
     inset 0 0 0 1px #ffffff12;
-  animation: breathe 5s ease-in-out infinite;
-}
-.orb svg {
-  transform-origin: center;
-  animation: spin 20s linear infinite;
 }
 .orb::after {
   content: '';
@@ -290,6 +278,11 @@
   inset: -5px;
   border: 1px solid #ffffff10;
   border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .floating[data-open='false'][data-dragging='false'][data-settling='false'] .orb::after {
+    animation: launcher-pulse 4.8s ease-in-out infinite;
+  }
 }
 .dotBadge {
   position: absolute;
@@ -1043,23 +1036,15 @@
     grid-column: 1 / -1;
   }
 }
-@keyframes breathe {
-  50% {
-    transform: scale(1.05);
-    filter: brightness(1.08);
-  }
-}
-@keyframes spin {
+@keyframes launcher-pulse {
   0%,
-  90% {
-    transform: rotate(0deg);
-  }
-  92% {
-    transform: rotate(-12deg);
-    animation-timing-function: cubic-bezier(0.25, 0.8, 0.25, 1);
-  }
   100% {
-    transform: rotate(360deg);
+    transform: scale(1);
+    border-color: #ffffff10;
+  }
+  50% {
+    transform: scale(1.14);
+    border-color: #ffffff30;
   }
 }
 @keyframes enter {
@@ -1266,18 +1251,6 @@
   }
   .actions button:last-child {
     flex: 1.56;
-  }
-}
-
-@keyframes float-idle {
-  0%,
-  15%,
-  85%,
-  100% {
-    translate: 0 0;
-  }
-  50% {
-    translate: 0 -4px;
   }
 }
 
