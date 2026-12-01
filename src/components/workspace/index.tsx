@@ -158,7 +158,7 @@ function WorkspaceCanvas({
       { type: 'visual-editor:document', documentInfo },
       window.location.origin,
     )
-    let mode = 'edit'
+    let mode: Mode = 'browse'
     const receive = (event: MessageEvent) => {
       if (
         event.source === window.parent &&
@@ -336,7 +336,7 @@ function WorkspaceShell({
   const [sharedEpoch, setSharedEpoch] = useState(0)
   const pending = pagePending || sharedPending
   const busy = pageBusy || sharedBusy || switching
-  const [mode, setMode] = useState<Mode>('edit')
+  const [mode, setMode] = useState<Mode>('browse')
   const [viewport, setViewport] = useState('desktop')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [navigation, setNavigation] = useState<Entry>()
@@ -409,7 +409,20 @@ function WorkspaceShell({
     setOpen(false)
     launcher.current?.focus({ preventScroll: true })
   }, [])
-  const reveal = useCallback(() => setOpen(true), [])
+  const changeMode = useCallback(
+    (next: Mode) => {
+      setMode(next)
+      send('visual-editor:set-mode', { mode: next })
+    },
+    [send],
+  )
+  const reveal = useCallback(() => {
+    changeMode('browse')
+    setView('home')
+    setPickerOpen(false)
+    setSharedVisible(false)
+    setOpen(true)
+  }, [changeMode])
   useEffect(() => {
     if (!open) return
     const next = requestAnimationFrame(() => {
@@ -526,7 +539,7 @@ function WorkspaceShell({
       setBusy(false)
       setReady(false)
       setLoadFailed(false)
-      setMode('edit')
+      setMode('browse')
       setBlockCount(0)
       setAnnotationCount(0)
       setAnnotationEditing(false)
@@ -535,10 +548,10 @@ function WorkspaceShell({
       setSrc(url.href)
       if (entry.locale) setCurrent((current) => ({ ...current, locale: entry.locale }))
       setPickerOpen(false)
-      setView(entry.locale && view === 'editor' ? 'editor' : 'home')
+      setView('home')
       setNavigation(undefined)
     },
-    [current.id, current.locale, view],
+    [current.id, current.locale],
   )
 
   useEffect(() => {
@@ -660,7 +673,10 @@ function WorkspaceShell({
         } else collapse()
       }
       if (event.data?.type === 'visual-editor:collapse') collapse()
-      if (event.data?.type === 'visual-editor:toggle') setOpen((value) => !value)
+      if (event.data?.type === 'visual-editor:toggle') {
+        if (open) collapse()
+        else reveal()
+      }
       if (event.data?.type === 'visual-editor:annotation-selection') {
         setAnnotationEditing(Boolean(event.data.selected))
         if (event.data.selected) {
@@ -699,7 +715,7 @@ function WorkspaceShell({
       window.removeEventListener('message', receive)
       window.removeEventListener('beforeunload', beforeUnload)
     }
-  }, [pending, busy, navigate, collapse, view, annotationEditing, send])
+  }, [pending, busy, navigate, collapse, reveal, open, view, annotationEditing, send])
 
   useEffect(() => {
     if (ready) {
@@ -768,13 +784,6 @@ function WorkspaceShell({
     }
   }, [source, search, page, pickerOpen, apiRoute, current.locale])
 
-  function changeMode(next: Mode) {
-    setMode(next)
-    iframe.current?.contentWindow?.postMessage(
-      { type: 'visual-editor:set-mode', mode: next },
-      window.location.origin,
-    )
-  }
   useEffect(() => {
     if (!pageSettingsEnabled) {
       setLanguages([])

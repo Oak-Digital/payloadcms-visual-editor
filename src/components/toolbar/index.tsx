@@ -411,7 +411,7 @@ export function VisualEditorToolbar({
     path: string
   } | null>(null)
   const [selectionNotice, setSelectionNotice] = useState('')
-  const [isActive, setIsActive] = useState(Boolean(workspace))
+  const [isActive, setIsActive] = useState(false)
   const [mode, setMode] = useState<'annotate' | 'arrange' | 'editCMS'>('arrange')
   const refreshPreview = usePreviewRefresh()
   const [annotations, setAnnotations] = useState<Annotation[]>([])
